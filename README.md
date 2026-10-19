@@ -16,6 +16,34 @@ Instalas el plugin, corres `/stark:init`, y el framework te lleva fase por fase:
 
 ---
 
+## Si llegas sin contexto: 5 minutos
+
+**Qué es.** Un plugin para Claude Code que lo obliga a trabajar como un equipo de ingeniería serio: primero escribe *qué* se va a construir, luego *cómo*, luego lo parte en tareas y construye por pedazos. Tú apruebas cada paso, y cada aprobación deja un recibo en tu repo. Nada de "ya quedó" sin evidencia.
+
+**Qué necesitas.** Claude Code instalado, Python 3 y git. Nada más.
+
+**Instalar, una sola vez por computadora.** Abre Claude Code en cualquier carpeta y escribe estas dos líneas, una por una:
+
+```
+/plugin marketplace add GabrielaStark/stark
+/plugin install stark@iamgabstark
+```
+
+En la segunda aparece la ficha del plugin: Enter en **Install for you**. Después escribe `/reload-plugins`.
+
+**Usarlo en un proyecto.**
+
+1. Ve a la carpeta de tu proyecto. Si es nuevo: una carpeta vacía y `git init`.
+2. Abre Claude Code ahí y escribe `/stark:init`.
+3. Te pregunta qué caso es el tuyo (nuevo, reingeniería, mantenimiento o prototipo) y prepara todo.
+4. A partir de ahí cada comando termina diciéndote cuál sigue. Lo escribes, revisas lo que produjo y dices "aprobado". Así hasta `/stark:build`.
+
+**Actualizar.** `/plugin update stark@iamgabstark`, o activa auto-update una vez en `/plugin` → Marketplaces → iamgabstark.
+
+Si quieres entender el porqué de cada pieza antes de instalar, sigue leyendo. Si quieres el camino completo paso a paso, [QUICKSTART](docs/documentacion/QUICKSTART.md).
+
+---
+
 ## Las piezas: qué es cada cosa y de quién es
 
 La primera línea de este README usa cinco nombres. Uno por uno:
