@@ -1,0 +1,17 @@
+{
+  "name": "iamgabstark",
+  "description": "Herramientas de @iamgabstark_ para Claude Code. stark: Spec-Driven Development con gates humanos y sellos RDD.",
+  "owner": {
+    "name": "Gabriela Carmona (@iamgabstark_)",
+    "url": "https://iamgabstark.com/"
+  },
+  "plugins": [
+    {
+      "name": "stark",
+      "source": "./",
+      "description": "Especificación exhaustiva, implementación mínima. Requirements (EARS) → design → tasks → build por lotes, con gate humano entre fases y sellos RDD verificables.",
+      "category": "workflow",
+      "tags": ["sdd", "spec-driven", "requirements", "ears", "rdd"]
+    }
+  ]
+}

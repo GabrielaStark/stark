@@ -1,6 +1,6 @@
 <!--
 TEMPLATE: tasks.md — esqueleto de referencia.
-FUENTE ÚNICA de estructura, anatomía de tarea y checklist: .claude/skills/sdd-tasks/SKILL.md
+FUENTE ÚNICA de estructura, anatomía de tarea y checklist: skills/sdd-tasks/SKILL.md (en el plugin stark)
 Este artefacto lo GENERA el agente descompositor-tareas desde el skill.
 delivery_strategy vertical (default): Walking Skeleton + Slices; layered: por capa (solo justificado).
 -->
@@ -10,7 +10,7 @@ delivery_strategy vertical (default): Walking Skeleton + Slices; layered: por ca
 > Estado: PENDIENTE  <!-- al aprobar, el gate corre sello.py: estampa "Aprobado por..." aquí y genera el receipt (sha256) en docs/.stark/receipts/ -->
 
 ## 0. Walking Skeleton
-<!-- Al cerrar cada lote aprobado, /stark-build lo sella con un annotated tag
+<!-- Al cerrar cada lote aprobado, /stark:build lo sella con un annotated tag
      (sello.py sellar-lote): la autoridad es el tag sobre el commit validado,
      no una línea aquí. El hook pre-push bloquea el push de commits sin sellar. -->
 

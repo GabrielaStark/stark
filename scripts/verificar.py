@@ -8,10 +8,15 @@ Valida todo lo verificable por máquina en el repo:
   3. Links internos de markdown resuelven (archivo y ancla).
   4. Nombres de agentes/skills/comandos citados en prosa existen en disco.
   5. Los scripts Python del framework (sello.py incluido) compilan.
+  6. El empaquetado como plugin de Claude Code: plugin.json y
+     marketplace.json parsean, los nombres coinciden, cada componente
+     está donde el layout estándar lo espera, y el contenido que Claude
+     Code carga no arrastra rutas de la era "clonar" (.claude/, /stark-*).
 
 Uso: python3 scripts/verificar.py   →   exit 0 = verde.
 """
 import ast
+import json
 import re
 import sys
 from pathlib import Path
@@ -35,9 +40,9 @@ def archivos_md():
 
 
 def verifica_frontmatter():
-    agentes = sorted((RAIZ / ".claude/agents").glob("*.md"))
-    skills = sorted((RAIZ / ".claude/skills").glob("*/SKILL.md"))
-    comandos = sorted((RAIZ / ".claude/commands").glob("*.md"))
+    agentes = sorted((RAIZ / "agents").glob("*.md"))
+    skills = sorted((RAIZ / "skills").glob("*/SKILL.md"))
+    comandos = sorted((RAIZ / "commands").glob("*.md"))
     skills_en_disco = {p.parent.name for p in skills}
 
     for p in agentes + skills + comandos:
@@ -57,12 +62,16 @@ def verifica_frontmatter():
         hint = fm.get("argument-hint")
         if hint is not None and not isinstance(hint, str):
             error(f"{rel}: argument-hint parsea como {type(hint).__name__} — va entre comillas")
+        if p in skills and fm.get("name") != p.parent.name:
+            # Los agentes del plugin preloadean skills por nombre pelado: Claude
+            # Code lo resuelve contra este `name`, no contra la carpeta.
+            error(f"{rel}: name '{fm.get('name')}' debe ser el nombre de la carpeta '{p.parent.name}'")
         if p in agentes:
             if fm.get("name") != p.stem:
                 error(f"{rel}: name '{fm.get('name')}' no coincide con el archivo '{p.stem}'")
             for s in fm.get("skills") or []:
                 if s not in skills_en_disco:
-                    error(f"{rel}: skill declarada '{s}' no existe en .claude/skills/")
+                    error(f"{rel}: skill declarada '{s}' no existe en skills/")
 
 
 def verifica_fences():
@@ -112,18 +121,29 @@ def verifica_links():
 
 
 def verifica_nombres():
+    comandos = {p.stem for p in (RAIZ / "commands").glob("*.md")}
     validos = (
-        {p.stem for p in (RAIZ / ".claude/agents").glob("*.md")}
-        | {p.parent.name for p in (RAIZ / ".claude/skills").glob("*/SKILL.md")}
-        | {p.stem for p in (RAIZ / ".claude/commands").glob("*.md")}
-        | {"stark-lote"}  # prefijo de los tags RDD (sello.py), no es comando
+        {p.stem for p in (RAIZ / "agents").glob("*.md")}
+        | {p.parent.name for p in (RAIZ / "skills").glob("*/SKILL.md")}
+        | {"stark-lote", "stark-sello"}  # tags RDD y copia del hook (sello.py), no son comandos
     )
     patron = re.compile(
         r"\b((?:analista|arqueologo|disenador|descompositor|prototipador|sdd|stark)-[a-z-]+)"
     )
+    # Comandos del plugin: /stark:<comando> (namespace del plugin).
+    patron_cmd = re.compile(r"/stark:([a-z-]+)")
+    # Nombres de la era clonar (/stark-init…): solo valen en las notas de
+    # migración y el changelog, donde se citan como el nombre VIEJO.
+    historicos = {f"stark-{c}" for c in comandos}
     for p in archivos_md():
-        for m in patron.finditer(p.read_text(encoding="utf-8")):
+        texto = p.read_text(encoding="utf-8")
+        for m in patron_cmd.finditer(texto):
+            if m.group(1) not in comandos:
+                error(f"{p.relative_to(RAIZ)}: comando citado inexistente → '/stark:{m.group(1)}'")
+        for m in patron.finditer(texto):
             token = m.group(1).rstrip("-")
+            if token in historicos and p.name in ("README.md", "CHANGELOG.md"):
+                continue
             # Tolera nombres partidos en diagramas ASCII: solo un token que es
             # PREFIJO de un nombre válido (texto truncado por el diagrama).
             # La dirección inversa NO se tolera: 'sdd-design-typo' es error.
@@ -135,11 +155,56 @@ def verifica_nombres():
 
 
 def verifica_scripts():
-    for p in list((RAIZ / ".claude/scripts").glob("*.py")) + list((RAIZ / "scripts").glob("*.py")):
+    for p in (RAIZ / "scripts").glob("*.py"):
         try:
             ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
         except SyntaxError as e:
             error(f"{p.relative_to(RAIZ)}: no compila — línea {e.lineno}: {e.msg}")
+
+
+def verifica_plugin():
+    manifiesto = RAIZ / ".claude-plugin/plugin.json"
+    catalogo = RAIZ / ".claude-plugin/marketplace.json"
+    try:
+        plugin = json.loads(manifiesto.read_text(encoding="utf-8"))
+        market = json.loads(catalogo.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        error(f".claude-plugin/: manifiesto o marketplace ilegible — {e}")
+        return
+    if plugin.get("name") != "stark":
+        error(f"plugin.json: name debe ser 'stark' (es el prefijo /stark:*), no {plugin.get('name')!r}")
+    for campo in ("version", "description", "author", "license"):
+        if not plugin.get(campo):
+            error(f"plugin.json: falta '{campo}'")
+    entradas = market.get("plugins") or []
+    if len(entradas) != 1 or entradas[0].get("name") != plugin.get("name"):
+        error("marketplace.json: debe listar exactamente el plugin 'stark' (mismo name que plugin.json)")
+    elif entradas[0].get("source") != "./":
+        error("marketplace.json: el plugin vive en la raíz del repo — source debe ser './'")
+    if "version" in (entradas[0] if entradas else {}):
+        error("marketplace.json: no declares version en la entrada — plugin.json manda y el validador avisa")
+    for carpeta in ("commands", "agents", "skills", "scripts", "templates", "docs/documentacion"):
+        if not (RAIZ / carpeta).is_dir():
+            error(f"falta la carpeta {carpeta}/ que el plugin y sus comandos esperan")
+    if (RAIZ / "bin").exists():
+        error("bin/ en la raíz: claude.ai y Cowork rechazan plugins con esa carpeta — usa scripts/")
+    if (RAIZ / "CLAUDE.md").exists():
+        error("CLAUDE.md en la raíz del plugin no se carga como contexto y el validador avisa")
+    # Lo que Claude Code carga no puede arrastrar rutas de la era 'clonar':
+    # ${CLAUDE_PLUGIN_ROOT} se sustituye en comandos/agentes/skills; los
+    # templates se copian al repo del cliente y ahí la variable NO se resuelve.
+    runtime = [p for c in ("commands", "agents", "skills") for p in (RAIZ / c).rglob("*.md")]
+    viejo = re.compile(r"\.claude/|/stark-(?:init|requirements|prototype|design|tasks|build|review|audit)\b")
+    suelto = re.compile(r"(?<![$\w/{])(?:docs/documentacion/|templates/)[A-Za-z_.-]+\.md")
+    for p in runtime:
+        texto = p.read_text(encoding="utf-8")
+        if viejo.search(texto):
+            error(f"{p.relative_to(RAIZ)}: referencia de la era clonar (.claude/ o /stark-<cmd>) — usa ${{CLAUDE_PLUGIN_ROOT}} y /stark:<cmd>")
+        for m in suelto.finditer(texto):
+            error(f"{p.relative_to(RAIZ)}: ruta de la herramienta sin ${{CLAUDE_PLUGIN_ROOT}} → '{m.group(0)}'")
+    for p in (RAIZ / "templates").glob("*.md"):
+        if "CLAUDE_PLUGIN_ROOT" in p.read_text(encoding="utf-8"):
+            error(f"{p.relative_to(RAIZ)}: los templates se copian al repo del cliente — ahí ${{CLAUDE_PLUGIN_ROOT}} no se sustituye")
 
 
 def main():
@@ -148,12 +213,13 @@ def main():
     verifica_links()
     verifica_nombres()
     verifica_scripts()
+    verifica_plugin()
     if ERRORES:
         print(f"❌ verificar.py: {len(ERRORES)} problema(s)")
         for e in ERRORES:
             print(f"  - {e}")
         sys.exit(1)
-    print("✅ stark verificado: frontmatters, fences, links, nombres y scripts en orden.")
+    print("✅ stark verificado: frontmatters, fences, links, nombres, scripts y manifiesto del plugin en orden.")
 
 
 if __name__ == "__main__":

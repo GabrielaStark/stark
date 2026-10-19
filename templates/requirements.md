@@ -1,6 +1,6 @@
 <!--
 TEMPLATE: requirements.md — esqueleto de referencia.
-FUENTE ÚNICA de estructura, reglas EARS y checklist: .claude/skills/sdd-requirements/SKILL.md
+FUENTE ÚNICA de estructura, reglas EARS y checklist: skills/sdd-requirements/SKILL.md (en el plugin stark)
 Este artefacto lo GENERA el agente (analista-entrevistas o arqueologo-codigo) desde el skill;
 este archivo solo muestra la forma del artefacto de un vistazo.
 -->

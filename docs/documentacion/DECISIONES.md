@@ -99,9 +99,9 @@ Cada decisión en formato breve: **Decisión · Por qué · Consecuencias negati
 
 ### A-D2. Agente separado, no sub-paso del analista
 
-- **Decisión**: `prototipador-visual` es un agente nuevo en `.claude/agents/`, con su propio skill `sdd-prototype`.
+- **Decisión**: `prototipador-visual` es un agente nuevo en `agents/`, con su propio skill `sdd-prototype`.
 - **Por qué**: las responsabilidades son distintas. El analista consolida texto; el prototipador genera HTML. Mezclarlas viola el principio de "un agente, un trabajo bien definido".
-- **Consecuencia aceptada**: un archivo más en `.claude/agents/` y uno más en `.claude/skills/`.
+- **Consecuencia aceptada**: un archivo más en `agents/` y uno más en `skills/`.
 
 ### A-D3. Stack del prototipo: HTML estático + Tailwind CDN
 
@@ -366,7 +366,7 @@ stark tiene **tres pipelines paralelos**, todos viven en el mismo template y com
                          [lote por sesión + código]
 ```
 
-**El template es el mismo.** Cuando clonas stark, traes los **8 agentes y las 9 skills** (7 SDD + `onboarding` + `reglas-negocio`). El pipeline correcto se identifica por:
+**El plugin es el mismo.** Cuando instalas stark, traes los **8 agentes y las 9 skills** (7 SDD + `onboarding` + `reglas-negocio`). El pipeline correcto se identifica por:
 
 1. Convención de carpetas distintas: `docs/inputs/` (nuevo), `docs/analysis/` (reingeniería), `docs/features/<X>/` (mantenimiento).
 2. Naming convention: agentes de mantenimiento llevan sufijo `-mantenimiento`.
@@ -540,13 +540,13 @@ docs/features/<slug-del-feature>/
 
 Estos tres archivos viven en `docs/` raíz (no dentro de `features/`) porque aplican al sistema completo:
 
-- **`docs/CLAUDE.md`** — guía del repo. Generada por la skill `onboarding` (incluida en `.claude/skills/onboarding/`). Contiene: cómo se levanta el ambiente, comandos de build/test, convenciones de naming, estructura de carpetas, dependencias clave. El agente de mantenimiento la usa para saber cómo correr los tests existentes.
+- **`docs/CLAUDE.md`** — guía del repo. Generada por la skill `onboarding` (incluida en el plugin, `skills/onboarding/`). Contiene: cómo se levanta el ambiente, comandos de build/test, convenciones de naming, estructura de carpetas, dependencias clave. El agente de mantenimiento la usa para saber cómo correr los tests existentes.
 - **`docs/BIG_PICTURE.md`** — radiografía arquitectónica. Generada también por `onboarding`. Contiene: capas, módulos, flujo de datos, integraciones externas, patrones usados. El agente de mantenimiento la usa para saber qué arquitectura es "lo heredado e inmutable".
-- **`docs/REGLAS_DE_NEGOCIO.md`** — reglas de negocio explícitas. Generada por la skill `reglas-negocio` (incluida en `.claude/skills/reglas-negocio/`). Contiene: roles, permisos, flujos de estados, validaciones, mapa funcional. El agente de mantenimiento la usa para identificar invariantes con seguridad.
+- **`docs/REGLAS_DE_NEGOCIO.md`** — reglas de negocio explícitas. Generada por la skill `reglas-negocio` (incluida en el plugin, `skills/reglas-negocio/`). Contiene: roles, permisos, flujos de estados, validaciones, mapa funcional. El agente de mantenimiento la usa para identificar invariantes con seguridad.
 
 Si no existen, el agente puede continuar pero recomienda al humano correrlas primero. La calidad del análisis mejora ~10x con el sustrato.
 
-**Estas dos skills SÍ son de stark** (`.claude/skills/onboarding/` y `.claude/skills/reglas-negocio/`), no son externas. Son skills auxiliares del pipeline de mantenimiento: agnósticas al pipeline stark per se (sirven para analizar cualquier repo), pero el pipeline de mantenimiento las usa como sustrato. Por eso van empaquetadas con el framework — para que cualquiera que clone el template las tenga listas sin instalación extra.
+**Estas dos skills SÍ son de stark** (`skills/onboarding/` y `skills/reglas-negocio/`), no son externas. Son skills auxiliares del pipeline de mantenimiento: agnósticas al pipeline stark per se (sirven para analizar cualquier repo), pero el pipeline de mantenimiento las usa como sustrato. Por eso van empaquetadas con el framework — para que cualquiera que instale el plugin las tenga listas sin instalación extra.
 
 ---
 

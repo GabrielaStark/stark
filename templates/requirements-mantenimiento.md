@@ -1,6 +1,6 @@
 <!--
 TEMPLATE: requirements.md de mantenimiento — esqueleto de referencia.
-FUENTE ÚNICA de estructura, reglas y checklist: .claude/skills/sdd-requirements-mantenimiento/SKILL.md
+FUENTE ÚNICA de estructura, reglas y checklist: skills/sdd-requirements-mantenimiento/SKILL.md (en el plugin stark)
 Este artefacto lo GENERA el agente analista-feature-mantenimiento desde el skill.
 -->
 

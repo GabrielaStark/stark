@@ -10,7 +10,7 @@ Soluciones a los problemas más comunes durante el uso de stark, agrupadas en ge
 
 **Posibles causas:**
 
-- **Path incorrecto:** la carpeta `.claude/agents/` debe estar en la raíz del repo donde abres Claude Code, no anidada.
+- **Plugin no cargado:** en `/plugin` el plugin `stark` debe aparecer habilitado; si no, `/plugin install stark@iamgabstark` y reinicia la sesión. Los agentes del plugin se listan con su namespace (`stark:analista-entrevistas`).
 - **Frontmatter roto:** abre cada `.md` de los agentes y verifica que el YAML al inicio (entre `---` y `---`) esté bien formado. Errores comunes: comillas mal cerradas, indentación inconsistente.
 - **Nombres con mismatch:** el campo `name:` dentro del YAML debe coincidir con el nombre del archivo (sin la extensión `.md`). Si renombraste un archivo, también renombra el `name:`.
 - **Versión de Claude Code muy vieja:** actualiza con `claude update`.
@@ -20,8 +20,8 @@ Soluciones a los problemas más comunes durante el uso de stark, agrupadas en ge
 **Posibles causas:**
 
 - Tu versión de Claude Code no soporta el campo `skills:` en subagents (feature relativamente reciente).
-  - **Solución rápida:** edita el system prompt del subagente y agrega al inicio del cuerpo: `Antes de cualquier acción, lee .claude/skills/<nombre>/SKILL.md y aplica sus reglas estrictamente.`
-- **Path incorrecto:** el SKILL debe estar en `.claude/skills/<nombre>/SKILL.md` (carpeta con el mismo nombre que el `name:` del SKILL).
+  - **Solución rápida:** edita el system prompt del subagente y agrega al inicio del cuerpo: `Antes de cualquier acción, lee ${CLAUDE_PLUGIN_ROOT}/skills/<nombre>/SKILL.md y aplica sus reglas estrictamente.`
+- **Path incorrecto:** el SKILL debe estar en `skills/<nombre>/SKILL.md` del plugin (carpeta con el mismo nombre que el `name:` del SKILL).
 
 ### "El agente quiere inventar en lugar de preguntar"
 
@@ -50,7 +50,7 @@ Probablemente cambiaron requirements después de aprobar design (o viceversa) y 
 1. Vuelve a la fase que cambió primero.
 2. Vuelve a ejecutar la siguiente fase con el cambio.
 3. No edites manualmente `design.md` sin volver a validar contra `requirements.md`.
-4. Re-aprueba y re-sella cada documento que cambió: `python3 .claude/scripts/sello.py sellar-doc <doc> --por "<nombre>" --re-sellar`. Sin eso, el gate de la fase siguiente te va a bloquear (el receipt ya no coincide) — y con razón.
+4. Re-aprueba y re-sella cada documento que cambió: pídele a Claude que corra `sello.py sellar-doc <doc> --por "<nombre>" --re-sellar` (o hazlo tú con la copia del hook: `python3 .git/hooks/stark-sello.py sellar-doc ...`). Sin eso, el gate de la fase siguiente te va a bloquear (el receipt ya no coincide) — y con razón.
 
 **Anti-patrón:** tratar de "remendar" el `design.md` a mano para que cuadre con el nuevo requirement. Casi siempre rompe la trazabilidad.
 
@@ -59,14 +59,14 @@ Probablemente cambiaron requirements después de aprobar design (o viceversa) y 
 Es el sello RDD haciendo su trabajo: el receipt (`docs/.stark/receipts/`) guarda el hash sha256 de la versión aprobada, y el documento actual ya no coincide.
 
 1. Mira el diff del documento: ¿qué cambió y quién lo cambió?
-2. Si el cambio es legítimo, re-apruébalo con el humano y re-sella: `python3 .claude/scripts/sello.py sellar-doc <doc> --por "<nombre>" --re-sellar`.
+2. Si el cambio es legítimo, re-apruébalo con el humano y re-sella: `sello.py sellar-doc <doc> --por "<nombre>" --re-sellar` (desde el plugin, o `python3 .git/hooks/stark-sello.py ...`).
 3. Si nadie sabe de dónde salió el cambio, eso es un hallazgo — investiga antes de re-sellar. No re-selles "para que pase".
 
 ### "git me bloquea el push (código sin sellar / working tree sucio)"
 
 El hook pre-push revisa cada commit empujado y solo deja pasar código sellado (los pushes que solo tocan documentación pasan libres — aunque el candado de secretos sí los revisa, ver la entrada siguiente — y el candado se activa con el primer sello).
 
-- Si empujas un lote validado: deja el tree limpio (commitea o descarta todo), `python3 .claude/scripts/sello.py sellar-lote <id> --por "<nombre>"` (`<feature>-<n>` en mantenimiento), y empuja rama y tag juntos: `git push <remoto> <rama> refs/tags/stark-lote-<id>`.
+- Si empujas un lote validado: deja el tree limpio (commitea o descarta todo), `sello.py sellar-lote <id> --por "<nombre>"` (`<feature>-<n>` en mantenimiento; lo corre `/stark:build`, o tú con `python3 .git/hooks/stark-sello.py`), y empuja rama y tag juntos: `git push <remoto> <rama> refs/tags/stark-lote-<id>`.
 - Si el bloqueo te sorprende, esa sorpresa es el punto: algo cambió después de la validación. Revalida con el humano antes de entregar.
 - `git push --no-verify` salta el candado — úsalo solo sabiendo que rompes la cadena de evidencia.
 
@@ -80,7 +80,7 @@ Es el candado de secretos del mismo hook: escanea cada commit empujado — docs 
 
 ### "Ya tenía un hook pre-push propio y stark no quiere instalarse"
 
-`instalar-hook` se rehúsa a pisar un hook ajeno (a propósito). Intégralo a mano: agrega al final de tu hook existente la línea `python3 .claude/scripts/sello.py verificar-push || exit 1`.
+`instalar-hook` se rehúsa a pisar un hook ajeno o uno de stark editado a mano (a propósito; uno de stark de otra versión, el v1 incluido, sí lo actualiza solo). Intégralo a mano: copia `sello.py` del plugin junto a tu hook como `stark-sello.py` y agrega al final de tu hook la línea `python3 "$(dirname "$0")/stark-sello.py" verificar-push --remoto "$1" --url "$2" || exit 1`.
 
 ### "El agente marca una tarea como `[x]` pero el código no funciona"
 
@@ -95,7 +95,7 @@ Esto es el modo de falla más común de SDD. Causas:
 - Verifica manualmente que se cumple el criterio EARS referenciado en el footer.
 - Si vas a aceptar `[x]` solo por la declaración del agente, mínimo lee el diff completo del código que generó.
 
-**Solución estructural:** corre `/stark-review` sobre el diff de la tarea (revisa contra los Principios: sobre-ingeniería + seguridad) antes de marcar `[x]`. Para casos críticos, considera además un subagente verificador independiente que revise el output con goal opuesto: encontrar fallas, no completar.
+**Solución estructural:** corre `/stark:review` sobre el diff de la tarea (revisa contra los Principios: sobre-ingeniería + seguridad) antes de marcar `[x]`. Para casos críticos, considera además un subagente verificador independiente que revise el output con goal opuesto: encontrar fallas, no completar.
 
 ### "El agente entró en loop preguntándome cosas que ya respondí"
 

@@ -11,7 +11,7 @@ Omite las secciones que no apliquen (Principio 4: nada "por completitud").
 
 # CONSTITUTION — [Nombre del proyecto]
 
-> Decisiones **inmutables** de este proyecto. Complementa a `docs/documentacion/PRINCIPIOS.md`:
+> Decisiones **inmutables** de este proyecto. Complementa a los Principios de stark (`docs/documentacion/PRINCIPIOS.md` del plugin):
 > los Principios son la filosofía universal de stark y no se editan por proyecto;
 > esta constitución los aterriza en decisiones concretas de ESTE proyecto.
 > Jerarquía: **PRINCIPIOS > CONSTITUTION > artefactos (requirements/design/tasks) > código.**
@@ -67,7 +67,7 @@ sección y deja la línea de referencia al sustrato. Versiones concretas:
 ## 4. Estándares de código
 
 <!-- Lo que "correcto y eficiente" significa en ESTE proyecto. El agente
-codificador aplica esto en CADA tarea de build; /stark-review lo caza en
+codificador aplica esto en CADA tarea de build; /stark:review lo caza en
 el diff. Reglas verificables, no deseos ("código limpio" no es una regla). -->
 
 - **Naming**: [convención — ej. inglés en código, español en textos de UI; camelCase funciones, PascalCase tipos]

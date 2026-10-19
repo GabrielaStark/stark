@@ -1,6 +1,6 @@
 <!--
 TEMPLATE: design.md — esqueleto de referencia.
-FUENTE ÚNICA de estructura, reglas y checklist: .claude/skills/sdd-design/SKILL.md
+FUENTE ÚNICA de estructura, reglas y checklist: skills/sdd-design/SKILL.md (en el plugin stark)
 Este artefacto lo GENERA el agente disenador-arquitecto desde el skill;
 este archivo solo muestra la forma del artefacto de un vistazo.
 -->

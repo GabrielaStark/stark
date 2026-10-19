@@ -14,3 +14,8 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: python3 scripts/verificar.py
       - run: python3 scripts/test_sello.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude plugin validate --strict .

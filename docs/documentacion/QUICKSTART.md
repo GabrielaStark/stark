@@ -8,12 +8,12 @@ El camino feliz, de principio a fin. Elige tu caso de uso **una vez** y sigue su
 
 ## Arranca
 
-Instala stark según tu caso (comandos exactos en el [README](../../README.md#quick-start)) y grábate **la regla de oro**: lo que stark te entrega es la herramienta — `.claude/`, `templates/`, este `docs/documentacion/` y `LICENSE.stark` van en `.gitignore`, viven en tu disco y los agentes los leen igual; lo que TÚ escribes es el producto — tu código y tus specs de `docs/`, esos sí se commitean. Tu repo nunca carga la herramienta, y actualizar stark es recopiarla encima.
+Instala stark una vez por máquina como plugin de Claude Code (`/plugin marketplace add GabrielaStark/stark` y `/plugin install stark@iamgabstark`; detalle en el [README](../../README.md#quick-start)) y grábate **la regla de oro**: lo que stark te entrega es la herramienta — comandos, agentes, skills, `sello.py`, templates y este manual viven en la caché de plugins, fuera de tu repo; lo que TÚ escribes es el producto — tu código y tus specs de `docs/`, esos sí se commitean. Tu repo nunca carga la herramienta, y actualizar stark es `/plugin update stark@iamgabstark`.
 
-Un solo riel: los comandos `/stark-*`. No hay prompt que copiar ni nada que memorizar.
+Un solo riel: los comandos `/stark:*`. No hay prompt que copiar ni nada que memorizar.
 
 ```
-/stark-init
+/stark:init
 ```
 
 Te pregunta tu caso, prepara el terreno y te dice **textualmente** cuál es el siguiente comando. De ahí avanzas comando por comando, aprobando cada gate humano. Eso es todo.
@@ -29,7 +29,7 @@ Te pregunta tu caso, prepara el terreno y te dice **textualmente** cuál es el s
 | Sistema en producción + agregar un feature sin romper nada | **Mantenimiento** | `docs/features/<slug>/intent.md` |
 | Solo un mockup desplegable para validar una idea con el cliente | **Prototipo** | un requirements ligero |
 
-`/stark-init` te hace esta misma pregunta y prepara el terreno. El árbol de decisión completo (casos mixtos, legacy + feature nuevo) está en la referencia → [elegir caso](REFERENCIA.md#1-fase-1-init--elegir-caso-de-uso).
+`/stark:init` te hace esta misma pregunta y prepara el terreno. El árbol de decisión completo (casos mixtos, legacy + feature nuevo) está en la referencia → [elegir caso](REFERENCIA.md#1-fase-1-init--elegir-caso-de-uso).
 
 ---
 
@@ -39,19 +39,19 @@ Cada caso es una sola secuencia de comandos, de arriba a abajo. `[ ]` = opcional
 
 ### Nuevo
 
-1. `/stark-init` — confirma caso, deja `docs/inputs/` listo.
+1. `/stark:init` — confirma caso, deja `docs/inputs/` listo.
 2. **Pon tu material** (entrevistas, notas, imágenes, PDFs) en `docs/inputs/`. Sin esto, requirements no tiene de dónde partir.
-3. `/stark-requirements` — material → `docs/requirements.md` (EARS). ✋
-4. `[ ]` `/stark-prototype` — si hay UI: mockup desplegable + loop con cliente. ✋ cliente.
-5. `/stark-design` — requirements → `docs/design.md` (9 secciones). ✋
-6. `/stark-tasks` — design → `docs/tasks.md` (**walking skeleton + rebanadas verticales**). ✋
-7. `/stark-build` — ejecuta **un Slice por sesión**; tú revisas y apruebas. ✋ por lote.
+3. `/stark:requirements` — material → `docs/requirements.md` (EARS). ✋
+4. `[ ]` `/stark:prototype` — si hay UI: mockup desplegable + loop con cliente. ✋ cliente.
+5. `/stark:design` — requirements → `docs/design.md` (9 secciones). ✋
+6. `/stark:tasks` — design → `docs/tasks.md` (**walking skeleton + rebanadas verticales**). ✋
+7. `/stark:build` — ejecuta **un Slice por sesión**; tú revisas y apruebas. ✋ por lote.
 
 ### Reingeniería
 
 Igual que **Nuevo**, con dos diferencias:
-- En el paso 1, `/stark-init` genera el **sustrato** (`docs/CLAUDE.md`, `docs/BIG_PICTURE.md`, `docs/REGLAS_DE_NEGOCIO.md`) corriendo `onboarding` y `reglas-negocio`.
-- En el paso 2 colocas tu **arqueología previa** en `docs/analysis/` (en lugar de material de entrevistas), y en el paso 3 `/stark-requirements` levanta los requirements **desde el código legacy** (`docs/analysis/` + el código).
+- En el paso 1, `/stark:init` genera el **sustrato** (`docs/CLAUDE.md`, `docs/BIG_PICTURE.md`, `docs/REGLAS_DE_NEGOCIO.md`) corriendo `onboarding` y `reglas-negocio`.
+- En el paso 2 colocas tu **arqueología previa** en `docs/analysis/` (en lugar de material de entrevistas), y en el paso 3 `/stark:requirements` levanta los requirements **desde el código legacy** (`docs/analysis/` + el código).
 
 Secuencia: `init (+sustrato)` → `requirements` → `[prototype]` → `design` → `tasks` → `build`. Misma entrega vertical.
 
@@ -59,22 +59,22 @@ Secuencia: `init (+sustrato)` → `requirements` → `[prototype]` → `design` 
 
 Agregar un feature a producción sin romper lo que funciona. Trabajas sobre el repo del sistema, no un repo nuevo.
 
-1. `/stark-init` — genera el **sustrato** y crea `docs/features/<slug>/intent.md` (descríbelo en lenguaje de negocio). Al validar el sustrato, responde las preguntas abiertas de su sección de Descubrimiento — cada respuesta con nombre promueve reglas a `confirmada`.
-2. `/stark-requirements <slug>` — intent + código → `docs/features/<slug>/requirements.md`: el **delta**, con Surface of Contact, Invariantes Preservadas (con su estado de procedencia) y la propuesta de **ruta** (corta o completa, por superficie tocada). ✋
-3. `[ ]` `/stark-prototype <slug>` — si el feature trae UI nueva. ✋ cliente.
-4. `/stark-design <slug>` — delta sobre la arquitectura **heredada e inmutable** → `docs/features/<slug>/design.md`. ✋
-5. `/stark-tasks <slug>` — **orden por riesgo**: Regression Shield primero, No-Regression Validation al final. ✋
-6. `/stark-build <slug>` — un lote por sesión; las tareas de blindaje y la validación final van **solas**. ✋ por lote.
+1. `/stark:init` — genera el **sustrato** y crea `docs/features/<slug>/intent.md` (descríbelo en lenguaje de negocio). Al validar el sustrato, responde las preguntas abiertas de su sección de Descubrimiento — cada respuesta con nombre promueve reglas a `confirmada`.
+2. `/stark:requirements <slug>` — intent + código → `docs/features/<slug>/requirements.md`: el **delta**, con Surface of Contact, Invariantes Preservadas (con su estado de procedencia) y la propuesta de **ruta** (corta o completa, por superficie tocada). ✋
+3. `[ ]` `/stark:prototype <slug>` — si el feature trae UI nueva. ✋ cliente.
+4. `/stark:design <slug>` — delta sobre la arquitectura **heredada e inmutable** → `docs/features/<slug>/design.md`. ✋
+5. `/stark:tasks <slug>` — **orden por riesgo**: Regression Shield primero, No-Regression Validation al final. ✋
+6. `/stark:build <slug>` — un lote por sesión; las tareas de blindaje y la validación final van **solas**. ✋ por lote.
 
-> **Ruta corta** (cambios internos de bajo riesgo — criterio por superficie tocada, `DECISIONES.md` B-D13): si la confirmas en el gate del paso 2, el mismo requirements trae `## Encaje de diseño` y `## Tasks por riesgo`, te saltas los pasos 4 y 5, y vas directo a `/stark-build` — que verifica el sello de ese documento único (no hay `tasks.md` aparte). Shield y No-Regression Validation, intactos.
+> **Ruta corta** (cambios internos de bajo riesgo — criterio por superficie tocada, `DECISIONES.md` B-D13): si la confirmas en el gate del paso 2, el mismo requirements trae `## Encaje de diseño` y `## Tasks por riesgo`, te saltas los pasos 4 y 5, y vas directo a `/stark:build` — que verifica el sello de ese documento único (no hay `tasks.md` aparte). Shield y No-Regression Validation, intactos.
 >
 > Mantenimiento no cierra sin la **No-Regression Validation** final. Es no negociable.
 
 ### Prototipo
 
-1. `/stark-init` — caso prototipo.
-2. `/stark-requirements` — requirements ligero (lo mínimo para inferir pantallas).
-3. `/stark-prototype` — mockup desplegable + loop con cliente vía `validation-log`.
+1. `/stark:init` — caso prototipo.
+2. `/stark:requirements` — requirements ligero (lo mínimo para inferir pantallas).
+3. `/stark:prototype` — mockup desplegable + loop con cliente vía `validation-log`.
 
 Paras ahí (el prototipo era el encargo) o sigues con `design → tasks → build` si decides construir.
 
@@ -84,16 +84,16 @@ Paras ahí (el prototipo era el encargo) o sigues con `design → tasks → buil
 
 | Fase | Comando |
 |---|---|
-| 1. Init / elegir caso | `/stark-init` |
-| 2. Requirements | `/stark-requirements` |
-| 3. Prototipo | `/stark-prototype` |
-| 4. Design | `/stark-design` |
-| 5. Tasks | `/stark-tasks` |
-| 6. Build (una rebanada) | `/stark-build` |
-| Revisar diff vs. principios | `/stark-review` |
-| Auditar repo | `/stark-audit` |
+| 1. Init / elegir caso | `/stark:init` |
+| 2. Requirements | `/stark:requirements` |
+| 3. Prototipo | `/stark:prototype` |
+| 4. Design | `/stark:design` |
+| 5. Tasks | `/stark:tasks` |
+| 6. Build (una rebanada) | `/stark:build` |
+| Revisar diff vs. principios | `/stark:review` |
+| Auditar repo | `/stark:audit` |
 
-Las fases 1–6 son la columna vertebral; `/stark-review` y `/stark-audit` son transversales (úsalos cuando quieras). El prototipo (fase 3) es opcional pero ciudadano de primera.
+Las fases 1–6 son la columna vertebral; `/stark:review` y `/stark:audit` son transversales (úsalos cuando quieras). El prefijo `stark:` es el namespace del plugin: así Claude Code distingue sus comandos de los tuyos. El prototipo (fase 3) es opcional pero ciudadano de primera.
 
 ---
 

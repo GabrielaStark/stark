@@ -8,8 +8,10 @@ mismo push, historial con revert, rename código→docs, multi-remoto,
 core.hooksPath, tag lightweight, colisión de receipts, alias de ruta,
 symlinks, checkboxes que no invalidan, receipts malformados, borrado de
 tags, clon con candado heredado, repos SHA-256, la firma de origen
-(una sola vez, no se regenera) y el candado de secretos (siempre activo,
-docs incluidos, marcador stark:no-secreto).
+(una sola vez, no se regenera), el candado de secretos (siempre activo,
+docs incluidos, marcador stark:no-secreto) y la copia autónoma del hook
+(stark v2: la herramienta vive en el plugin, FUERA del repo; el hook corre
+su propia copia y sobrevive a que el plugin desaparezca; el hook v1 migra).
 
 Requisitos: Python 3.9+ y Git 2.29+ en PATH (sin dependencias de pip).
 Uso: python3 scripts/test_sello.py   →   exit 0 = todo verde.
@@ -22,7 +24,10 @@ import tempfile
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-SELLO_SRC = (RAIZ / ".claude/scripts/sello.py").read_text(encoding="utf-8")
+SELLO_SRC = (RAIZ / "scripts/sello.py").read_text(encoding="utf-8")
+# La herramienta se ejecuta desde FUERA de los repos de prueba, como el plugin
+# instalado en la caché de Claude Code (${CLAUDE_PLUGIN_ROOT}/scripts/sello.py).
+HERRAMIENTA = None
 FALLOS = []
 
 
@@ -37,8 +42,13 @@ def git(repo, *args):
     return r.stdout.strip()
 
 
-def sello(repo, *args):
-    return run([sys.executable, ".claude/scripts/sello.py", *args], repo)
+def sello(repo, *args, herramienta=None):
+    return run([sys.executable, str(herramienta or HERRAMIENTA), *args], repo)
+
+
+def hooks_de(repo):
+    hooks = Path(git(repo, "rev-parse", "--git-path", "hooks"))
+    return hooks if hooks.is_absolute() else (repo / hooks)
 
 
 def caso(desc, resultado, esperado_ok):
@@ -58,15 +68,12 @@ def commit_todo(repo, msg):
 
 def nuevo_repo(base, nombre, **config):
     repo = base / nombre
-    (repo / ".claude/scripts").mkdir(parents=True)
-    (repo / "docs").mkdir()
-    (repo / ".claude/scripts/sello.py").write_text(SELLO_SRC, encoding="utf-8")
+    (repo / "docs").mkdir(parents=True)
     run(["git", "init", "-q", "-b", "main"], base / nombre)
     git(repo, "config", "user.email", "test@stark")
     git(repo, "config", "user.name", "test")
     for k, v in config.items():
         git(repo, "config", k.replace("_", "."), v)
-    (repo / ".gitignore").write_text(".claude/\n")
     return repo
 
 
@@ -244,8 +251,6 @@ def flujo_principal(base):
     print("— Clon hereda el candado (receipts commiteados) —")
     clon = base / "clon"
     run(["git", "clone", "-q", str(remoto), str(clon)], base)
-    (clon / ".claude/scripts").mkdir(parents=True)
-    (clon / ".claude/scripts/sello.py").write_text(SELLO_SRC, encoding="utf-8")
     git(clon, "config", "user.email", "t@t")
     git(clon, "config", "user.name", "t")
     caso("instalar-hook en el clon", sello(clon, "instalar-hook"), True)
@@ -280,8 +285,7 @@ def hook_ajeno(base):
     repo = nuevo_repo(base, "proyecto-hook")
     (repo / "x.txt").write_text("x\n")
     commit_todo(repo, "inicial")
-    hooks = Path(git(repo, "rev-parse", "--git-path", "hooks"))
-    hooks = hooks if hooks.is_absolute() else (repo / hooks)
+    hooks = hooks_de(repo)
     hooks.mkdir(parents=True, exist_ok=True)
     (hooks / "pre-push").write_text("#!/bin/sh\necho hook del equipo\n")
     caso("hook ajeno: instalar-hook se rehúsa", sello(repo, "instalar-hook"), False)
@@ -300,13 +304,10 @@ def sha256_repo(base):
     remoto = base / "remoto-256.git"
     run(["git", "init", "-q", "--bare", "--object-format=sha256", str(remoto)], base)
     repo = base / "proyecto-256"
-    (repo / ".claude/scripts").mkdir(parents=True)
-    (repo / "docs").mkdir()
-    (repo / ".claude/scripts/sello.py").write_text(SELLO_SRC, encoding="utf-8")
+    (repo / "docs").mkdir(parents=True)
     run(["git", "init", "-q", "-b", "main", "--object-format=sha256", str(repo)], base)
     git(repo, "config", "user.email", "t@t")
     git(repo, "config", "user.name", "t")
-    (repo / ".gitignore").write_text(".claude/\n")
     (repo / "docs/doc.md").write_text("# Doc\n\n> Estado: PENDIENTE\n\nx\n")
     (repo / "app.py").write_text("v1\n")
     commit_todo(repo, "inicial")
@@ -378,6 +379,59 @@ def candado_secretos(base):
          run(["git", "push", "-q", "origin", "main", "refs/tags/stark-lote-s1"], repo), False)
 
 
+def copia_autonoma(base):
+    print("— stark v2: el hook corre su propia copia; el plugin puede desaparecer —")
+    remoto = base / "remoto-copia.git"
+    run(["git", "init", "-q", "--bare", str(remoto)], base)
+    repo = nuevo_repo(base, "proyecto-copia")
+    (repo / "app.py").write_text("v1\n")
+    (repo / "docs/doc.md").write_text("# Doc\n\n> Estado: PENDIENTE\n\nx\n")
+    commit_todo(repo, "inicial")
+    git(repo, "remote", "add", "origin", str(remoto))
+    efimero = base / "plugin-efimero" / "scripts" / "sello.py"
+    efimero.parent.mkdir(parents=True)
+    efimero.write_text(SELLO_SRC, encoding="utf-8")
+    caso("instalar-hook desde una ruta de plugin cualquiera", sello(repo, "instalar-hook", herramienta=efimero), True)
+    hooks = hooks_de(repo)
+    caso("deja la copia stark-sello.py junto al hook", run(["test", "-f", str(hooks / "stark-sello.py")], repo), True)
+    caso("la copia es byte a byte la herramienta",
+         run(["cmp", "-s", str(hooks / "stark-sello.py"), str(efimero)], repo), True)
+    caso("el hook invoca la copia, no una ruta del repo ni del plugin",
+         run(["grep", "-q", 'stark-sello.py" verificar-push', str(hooks / "pre-push")], repo), True)
+    shutil.rmtree(base / "plugin-efimero")
+    caso("sellar doc (activa el candado)", sello(repo, "sellar-doc", "docs/doc.md", "--por", "Gabriela"), True)
+    commit_todo(repo, "doc sellado")
+    (repo / "app.py").write_text("v2 sin sellar\n")
+    commit_todo(repo, "código sin sellar")
+    caso("sin el plugin en disco, el hook SIGUE bloqueando código sin sellar",
+         run(["git", "push", "-q", "-u", "origin", "main"], repo), False)
+    caso("la copia también verifica receipts por sí sola",
+         sello(repo, "verificar-doc", "docs/doc.md", herramienta=hooks / "stark-sello.py"), True)
+    caso("reinstalar con todo al día es idempotente", sello(repo, "instalar-hook"), True)
+
+    print("— Hooks de stark de otra versión se actualizan; editados o ajenos, no —")
+    hook = hooks / "pre-push"
+    hook.write_text(
+        "#!/bin/sh\n"
+        "# stark (RDD): bloquea el push de código no sellado. Instalado por sello.py v0.2.0.\n"
+        "# No editar: la instalación verifica el contenido exacto. Para encadenar tus\n"
+        "# propios checks, crea tu hook aparte y llama a este script desde ahí.\n"
+        'cd "$(git rev-parse --show-toplevel)" || exit 1\n'
+        'exec python3 .claude/scripts/sello.py verificar-push --remoto "$1" --url "$2"\n'
+    )
+    caso("hook v1 (.claude/scripts) migra sin pelear", sello(repo, "instalar-hook"), True)
+    caso("tras migrar, el hook apunta a la copia",
+         run(["grep", "-q", 'stark-sello.py" verificar-push', str(hook)], repo), True)
+    migrado = hook.read_text()
+    hook.write_text(migrado.replace("sello.py v", "sello.py v9.9.9-futuro", 1).replace("v9.9.9-futuro0.", "v9.9.9-futuro", 1))
+    caso("hook de otra versión v2 (sin editar) también se actualiza", sello(repo, "instalar-hook"), True)
+    caso("y queda en la versión actual", run(["cmp", "-s", str(hook), "/dev/stdin"], repo, stdin=migrado), True)
+    (hooks / "stark-sello.py").write_text("# copia corrupta\n")
+    caso("copia desactualizada o rota: instalar-hook la repone", sello(repo, "instalar-hook"), True)
+    caso("la copia vuelve a ser la herramienta",
+         run(["cmp", "-s", str(hooks / "stark-sello.py"), "/dev/stdin"], repo, stdin=SELLO_SRC), True)
+
+
 def untracked_oculto(base):
     print("— Config local no debilita el sello (P2-02) —")
     repo = nuevo_repo(base, "proyecto-unt", status_showUntrackedFiles="no")
@@ -390,8 +444,13 @@ def untracked_oculto(base):
 
 def main():
     base = Path(tempfile.mkdtemp(prefix="stark-rdd-"))
+    global HERRAMIENTA
+    HERRAMIENTA = base / "plugin" / "scripts" / "sello.py"
+    HERRAMIENTA.parent.mkdir(parents=True)
+    HERRAMIENTA.write_text(SELLO_SRC, encoding="utf-8")
     try:
         flujo_principal(base)
+        copia_autonoma(base)
         hooks_path(base)
         hook_ajeno(base)
         untracked_oculto(base)

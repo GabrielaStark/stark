@@ -12,7 +12,7 @@
 
 En la práctica: stark convierte Claude Code en un equipo de ingeniería que trabaja con specs, no con vibras. Subagentes especializados levantan requirements formales (EARS), diseñan, descomponen en tareas y construyen por lotes — con un gate humano entre cada fase, trazabilidad de cada tarea y cada cambio hasta su requirement, y sellos de aprobación **experimentales** (quién, cuándo, qué contenido — y en cada lote, qué commit): límites en [¿Qué es RDD?](#qué-es-rdd). Cubre cuatro situaciones: proyecto nuevo, reingeniería de un legacy, feature sobre un sistema en producción con blindaje explícito contra regresiones y prototipos para validar con el cliente.
 
-Clonas, corres `/stark-init`, y el framework te lleva fase por fase: [empieza aquí →](docs/documentacion/QUICKSTART.md)
+Instalas el plugin, corres `/stark:init`, y el framework te lleva fase por fase: [empieza aquí →](docs/documentacion/QUICKSTART.md)
 
 ---
 
@@ -46,20 +46,20 @@ Thoughtworks lo colocó en "Assess" en su Tech Radar de noviembre de 2025; la ed
 
 **Para blindar tu proyecto del todo** (dos ajustes en el hosting de **tu** repo, no en stark): protege los tags `stark-lote-*` para que nadie pueda borrarlos ni moverlos desde la web, y marca el CI como obligatorio para mergear. El candado de stark es un hook de git — vive en cada clon y `--no-verify` lo salta; esas dos reglas del servidor son lo que ningún colaborador puede brincarse.
 
-En stark son **dos sellos**, con una autoridad ejecutable (`.claude/scripts/sello.py`) que no se desincroniza por accidente — a diferencia de una línea de Markdown, el receipt deja de coincidir en cuanto el documento cambia:
+En stark son **dos sellos**, con una autoridad ejecutable (`scripts/sello.py`, dentro del plugin) que no se desincroniza por accidente — a diferencia de una línea de Markdown, el receipt deja de coincidir en cuanto el documento cambia:
 
 1. **Sello de documento** — al aprobar requirements, design o tasks, el gate corre `sello.py sellar-doc`: estampa `> Aprobado por [nombre] — fecha` en el header y genera un **receipt** (schema versionado) con el hash sha256 del contenido aprobado, atado a la ruta canónica del artefacto (en `docs/.stark/receipts/`, se commitea). La fase siguiente recalcula el hash: si cambió una coma después de la aprobación, se bloquea y se re-aprueba. Marcar checkboxes `[x]` en el plan NO invalida el sello — el estado de las tareas no es contenido aprobado; re-sellar exige el flag explícito `--re-sellar`; y un receipt no es transferible entre rutas.
-2. **Sello de lote** — al cerrar cada lote de build, `sello.py sellar-lote` exige working tree limpio y sella el commit exacto con un **annotated tag** (`stark-lote-<id>`; en mantenimiento usa `<feature>-<n>`). El tag no modifica el árbol validado y cubre los commits del lote. El **hook pre-push** valida **cada commit de cada ref que se empuja** contra su remoto objetivo: código sin sellar no pasa — ni por otra rama, ni escondido tras un revert, ni renombrado hacia `docs/` —, los tags de lote son inmutables vía push (el hook rechaza borrarlos y moverlos; la inmutabilidad total exige tags protegidos server-side — pendiente), y **la evidencia viaja con el código**: el tag va en el mismo push o ya existe en el remoto. Los commits que solo tocan documentación pasan sin sello, y el candado se activa con el primer sello — un clon con receipts hereda el candado activado en cuanto copia la herramienta y corre `instalar-hook` (el hook no viaja en git).
+2. **Sello de lote** — al cerrar cada lote de build, `sello.py sellar-lote` exige working tree limpio y sella el commit exacto con un **annotated tag** (`stark-lote-<id>`; en mantenimiento usa `<feature>-<n>`). El tag no modifica el árbol validado y cubre los commits del lote. El **hook pre-push** valida **cada commit de cada ref que se empuja** contra su remoto objetivo: código sin sellar no pasa — ni por otra rama, ni escondido tras un revert, ni renombrado hacia `docs/` —, los tags de lote son inmutables vía push (el hook rechaza borrarlos y moverlos; la inmutabilidad total exige tags protegidos server-side — pendiente), y **la evidencia viaja con el código**: el tag va en el mismo push o ya existe en el remoto. Los commits que solo tocan documentación pasan sin sello, y el candado se activa con el primer sello — un clon con receipts hereda el candado activado en cuanto corre `instalar-hook` (el hook no viaja en git; la copia autónoma `stark-sello.py` que deja junto al hook sí hace que el candado no dependa del plugin).
 
 El mismo hook monta además un **candado de secretos**: cada commit que se empuja se escanea contra patrones de alta precisión (llaves cloud, tokens, private keys, credencial literal asignada). Corre siempre — con o sin sellos — y también sobre `docs/`, donde la exención RDD no aplica: una credencial pegada en un requirements es una fuga igual. Un falso positivo se exime marcando la línea con `stark:no-secreto`; un secreto real no se borra, se **rota** — git no olvida. Límites, de frente: el diff propio de un merge no se escanea y los patrones priorizan precisión sobre exhaustividad — para una auditoría profunda de historial usa una herramienta dedicada (p. ej. gitleaks).
 
 Las pruebas que sostienen el claim son **reproducibles por cualquiera**: `python3 scripts/test_sello.py` monta repos git temporales (remotos bare y hooks reales, `core.hooksPath`, multi-remoto, repos SHA-256) y ejercita 50+ escenarios — incluidos todos los probes de la auditoría externa que rompieron la versión anterior de esta mecánica. El CI los corre en cada push.
 
-Con eso, cualquiera con la herramienta (una copia de `sello.py`) que abra un proyecto hecho con stark puede verificar **qué contenido exacto se aprobó, cuándo y a nombre de quién — y que lo validado es exactamente lo entregado** — sin acceso al chat donde ocurrió.
+Con eso, cualquiera con la herramienta (el plugin, o la copia `stark-sello.py` que el hook deja en `.git/hooks/`) que abra un proyecto hecho con stark puede verificar **qué contenido exacto se aprobó, cuándo y a nombre de quién — y que lo validado es exactamente lo entregado** — sin acceso al chat donde ocurrió.
 
 **La firma de origen**: junto con esa evidencia viaja una sola pieza de atribución — el primer sello del repo genera `docs/.stark/STARK.md`, una nota única que dice que el proyecto se elaboró con stark (herramienta de **@iamgabstark_**, con link a este repo) y le explica a quien lo mantenga qué son los receipts y los tags y cómo verificarlos. Deliberadamente no invasiva: un solo archivo junto a los receipts, ni una línea en tu código ni en tu README, y una sola vez — si la eliminas, no se regenera.
 
-**Los límites, dichos de frente**: el sello *registra* la identidad del aprobador y la declaración `Tests: PASS` — no los firma criptográficamente ni ejecuta la suite; que los tests corrieran en verde lo garantiza el gate humano, no el script. Como todo hook de git, el candado es por clon (lo instala `/stark-init`) y `--no-verify` lo salta: es un candado contra el descuido y la deriva — que es como fallan los agentes —, no contra la mala fe de quien tiene las llaves del repo. En esa misma línea: un receipt o un tag con el formato correcto los puede fabricar cualquiera con escritura al repo — el sello autentica **consistencia** (qué contenido, qué commit), no autoría; la autoría la protegen el control de acceso, la revisión de PRs y las reglas server-side pendientes. Y la exención de documentación es política deliberada (specs y prototipo viajan libres): si tu `docs/` contiene código desplegable, ajústala en `sello.py`.
+**Los límites, dichos de frente**: el sello *registra* la identidad del aprobador y la declaración `Tests: PASS` — no los firma criptográficamente ni ejecuta la suite; que los tests corrieran en verde lo garantiza el gate humano, no el script. Como todo hook de git, el candado es por clon (lo instala `/stark:init`, dejando junto al hook una copia autónoma de la herramienta para que funcione aunque el plugin no esté) y `--no-verify` lo salta: es un candado contra el descuido y la deriva — que es como fallan los agentes —, no contra la mala fe de quien tiene las llaves del repo. En esa misma línea: un receipt o un tag con el formato correcto los puede fabricar cualquiera con escritura al repo — el sello autentica **consistencia** (qué contenido, qué commit), no autoría; la autoría la protegen el control de acceso, la revisión de PRs y las reglas server-side pendientes. Y la exención de documentación es política deliberada (specs y prototipo viajan libres): si tu `docs/` contiene código desplegable, ajústala en `sello.py`.
 
 Honestidad de posicionamiento: RDD es una disciplina emergente de la era de agentes de IA, sin autor canónico ni estándar consagrado (a diferencia de SDD). stark no la presume: la implementa.
 
@@ -67,93 +67,74 @@ Honestidad de posicionamiento: RDD es una disciplina emergente de la era de agen
 
 ## Quick Start
 
-stark cubre tres casos de uso de construcción/cambio, más el prototipo como modo transversal:
+stark se instala **una vez por máquina** como plugin de Claude Code y sirve a todos tus proyectos. Cubre tres casos de uso de construcción/cambio, más el prototipo como modo transversal:
 
-| Tu situación | Caso de uso | Cómo "instalar" stark |
+| Tu situación | Caso de uso | Dónde trabajas |
 |---|---|---|
-| Construir desde cero (entrevistas, formularios, imágenes) | **Nuevo** (greenfield) | Clonar como repo nuevo |
-| Reescribir/modernizar un legacy (código + arqueología previa) | **Reingeniería** (brownfield-rewrite) | Clonar como repo nuevo |
-| Sistema en producción + agregar feature con blindaje contra regresiones| **Mantenimiento** | Copiar la herramienta (`.claude/`, `templates/`, `docs/documentacion/`) **al disco del repo existente**, gitignoreada |
+| Construir desde cero (entrevistas, formularios, imágenes) | **Nuevo** (greenfield) | Un repo nuevo, vacío |
+| Reescribir/modernizar un legacy (código + arqueología previa) | **Reingeniería** (brownfield-rewrite) | Un repo nuevo |
+| Sistema en producción + agregar feature con blindaje contra regresiones| **Mantenimiento** | El repo existente, tal cual está |
 | Mockup interactivo desplegable a partir de requirements | **Prototipo** (transversal/standalone) | Sobre cualquiera de los anteriores |
 
-### La regla de oro: la herramienta no se commitea, las specs sí
+### Instalar
+
+Dentro de Claude Code, una vez por máquina:
+
+```
+/plugin marketplace add GabrielaStark/stark
+/plugin install stark@iamgabstark
+```
+
+En un solo paso (Claude Code 2.1.275 o posterior): `/plugin install stark --marketplace GabrielaStark/stark`. Desde la terminal es lo mismo: `claude plugin marketplace add GabrielaStark/stark && claude plugin install stark@iamgabstark`. Reinicia la sesión: en `/plugin` aparece `stark` habilitado y en `/agents` sus 8 subagentes.
+
+**Actualizar**: `/plugin update stark@iamgabstark`, o activa auto-update para el marketplace `iamgabstark` dentro de `/plugin` → Marketplaces. Nada que recopiar, nada que gitignorear.
+
+### La regla de oro: la herramienta no vive en tu repo, las specs sí
 
 stark tiene dos partes que no se confunden:
 
 | | Qué es | ¿Va al git de tu proyecto? |
 |---|---|---|
-| **Herramienta** | `.claude/` (agentes, skills, comandos), `templates/`, `docs/documentacion/` (este manual) y `LICENSE.stark` | ❌ NO — va en `.gitignore`; vive en tu disco |
+| **Herramienta** | El plugin: comandos, agentes, skills, `sello.py`, templates y este manual | ❌ NO — vive en la caché de plugins de Claude Code, fuera de tu árbol |
 | **Producto** | Tu código + lo que TÚ escribes en `docs/` (specs, sustrato, receipts) + `CONSTITUTION.md` | ✅ SÍ — es tu proyecto y su evidencia SDD |
 
-El corte es uno solo y no tiene excepciones: **lo que stark te entrega se ignora; lo que tú escribes se commitea.** `docs/documentacion/` cae del lado de la herramienta porque es idéntico en todos tus proyectos y se renueva cada vez que actualizas stark — commiteado, lo único que hace es envejecer dentro del repo del cliente. `LICENSE.stark` es el aviso MIT que acompaña a la herramienta: si la herramienta no viaja en el repo, el aviso tampoco necesita viajar.
+El corte es uno solo y lo garantiza el empaquetado, no tu disciplina con el `.gitignore`: **lo que stark te entrega nunca toca tu árbol; lo que tú escribes se commitea.** Entregar o vender el proyecto = el repo ya está limpio, con sus specs y sin herramienta. La única pieza de stark que sí se queda en tu proyecto es la que debe quedarse: la copia autónoma `stark-sello.py` junto al hook pre-push (en `.git/hooks/`, que git no versiona), para que el candado siga funcionando aunque el plugin no esté instalado.
 
-- Gitignorear **no borra nada**: los archivos siguen en tu disco y los agentes los leen igual. Git simplemente no los sube.
-- **Actualizar stark** en cualquier proyecto = recopiar la herramienta encima. Como está ignorada, git ni se entera.
-- **Entregar o vender el proyecto** = el repo ya está limpio: se va con sus specs, sin tu herramienta.
-- **¿Proyecto viejo con stark commiteado adentro?** Desde su raíz: `printf '.claude/\ntemplates/\ndocs/documentacion/\ndocs/features/README.md\nLICENSE.stark\n' >> .gitignore && git rm -r --cached --ignore-unmatch .claude templates docs/documentacion docs/features/README.md LICENSE.stark && git commit -am "stark: herramienta fuera del repo"` — salen del repo, siguen en tu disco. (`--ignore-unmatch` es lo que evita que el comando truene entero si alguna de esas rutas no estaba rastreada.)
+### Arrancar según el caso
 
-### Instalar (nuevo / reingeniería)
+- **Nuevo / reingeniería**: `mkdir mi-proyecto && cd mi-proyecto && git init`, abre Claude Code ahí y corre `/stark:init`. Carga inputs: material de levantamiento en `docs/inputs/` (nuevo) o análisis arqueológico previo en `docs/analysis/` + código legacy accesible (reingeniería).
+- **Mantenimiento**: abre Claude Code en la raíz de tu repo en producción y corre `/stark:init mantenimiento`. Genera el sustrato (`docs/CLAUDE.md`, `docs/BIG_PICTURE.md`, `docs/REGLAS_DE_NEGOCIO.md`) y crea `docs/features/<slug>/intent.md` para que describas la feature. Lo que se commitea son **tus** specs: `docs/features/<slug>/` en adelante.
 
-```bash
-git clone https://github.com/GabrielaStark/stark.git mi-proyecto
-cd mi-proyecto && rm -rf .git && git init
-printf '.claude/\ntemplates/\nscripts/\n.github/workflows/verificar.yml\nrequirements-dev.txt\ndocs/documentacion/\ndocs/features/README.md\nLICENSE.stark\n' >> .gitignore
-```
+### Migrar un proyecto hecho con stark v1
 
-El README y el LICENSE de stark los reemplazas por los de tu proyecto cuando arranque el código — pero conserva el aviso MIT de stark en una copia local (`mv LICENSE LICENSE.stark`): la licencia exige mantenerlo mientras tengas la herramienta encima. Va gitignoreado como el resto de la herramienta: se queda en tu disco, junto a lo que ampara.
+Hasta v1 la herramienta se clonaba o copiaba al disco del proyecto y se gitignoreaba. Con el plugin ya instalado, desde la raíz de tu proyecto:
 
-Carga inputs:
-- **Nuevo**: material de levantamiento en `docs/inputs/` (transcripciones, imágenes, formularios).
-- **Reingeniería**: análisis arqueológico previo en `docs/analysis/` + código legacy accesible.
-
-### Instalar (mantenimiento, sobre repo existente)
-
-Desde la raíz de tu repo en producción, copia-pega:
-
-```bash
-git clone --depth 1 https://github.com/GabrielaStark/stark.git /tmp/stark && \
-cp -r /tmp/stark/.claude /tmp/stark/templates . && \
-mkdir -p docs/documentacion docs/features && \
-cp /tmp/stark/docs/documentacion/*.md docs/documentacion/ && \
-cp /tmp/stark/docs/features/README.md docs/features/ && \
-cp /tmp/stark/LICENSE LICENSE.stark && \
-printf '.claude/\ntemplates/\ndocs/documentacion/\ndocs/features/README.md\nLICENSE.stark\n' >> .gitignore && \
-rm -rf /tmp/stark
-```
-
-Todo lo que ese comando copia es herramienta y todo queda gitignoreado: `.claude/` y `templates/` (agentes y plantillas), `docs/documentacion/` (este manual), `docs/features/README.md` (el índice que stark trae, no tus features) y `LICENSE.stark` (el aviso MIT que exige la licencia al copiar la herramienta). El git del cliente no se ensucia con nada de esto. Lo que sí se commitea son **tus** specs: `docs/features/<slug>/` en adelante. Si alguna de esas carpetas ya existe con contenido tuyo, revisa antes: `cp -r` sobreescribe archivos del mismo nombre.
-
-**Antes del primer feature** (una vez por repo): genera el sustrato corriendo las skills `onboarding` y `reglas-negocio` desde Claude Code. Producen `docs/CLAUDE.md`, `docs/BIG_PICTURE.md` y `docs/REGLAS_DE_NEGOCIO.md`.
-
-**Por cada feature nuevo**:
-
-```bash
-mkdir -p docs/features/<slug-del-feature>
-cp templates/intent.md docs/features/<slug-del-feature>/intent.md
-# edita docs/features/<slug-del-feature>/intent.md
-```
+1. Borra de tu disco lo que stark copió: `.claude/` (si solo contenía stark; si pusiste cosas tuyas ahí, borra solo `commands/stark-*.md`, `agents/`, `skills/` y `scripts/sello.py`), `templates/`, `docs/documentacion/`, `docs/features/README.md` y `LICENSE.stark`. Quita esas líneas de tu `.gitignore`. Si alguna vez se commitearon: `git rm -r --cached --ignore-unmatch` sobre las mismas rutas.
+2. Los comandos cambian de nombre: `/stark-init` → `/stark:init`, y así los ocho (el `:` es el namespace del plugin).
+3. Corre `/stark:init` una vez: reinstala el hook — `instalar-hook` reconoce el hook v1 y lo actualiza a la versión con copia autónoma, sin pelear.
+4. Tus receipts, tags `stark-lote-*` y `docs/.stark/STARK.md` siguen válidos tal cual: el formato de los sellos no cambió.
 
 ### Ejecutar las fases
 
-Vía principal: los comandos slash `/stark-*`. Las fases están numeradas; el prototipo (Fase 3) es ciudadano de primera.
+Vía principal: los comandos slash `/stark:*`. Las fases están numeradas; el prototipo (Fase 3) es ciudadano de primera.
 
 ```
-1  /stark-init           ← arranca: detecta caso de uso (nuevo / reingeniería / mantenimiento)
-2  /stark-requirements   ← material/legacy/intent → requirements.md (EARS)
-3  /stark-prototype      ← (transversal) requirements → mockup desplegable + loop con cliente
-4  /stark-design         ← requirements → design.md
-5  /stark-tasks          ← design → tasks.md
-6  /stark-build          ← ejecuta un lote (Slice) por sesión
+1  /stark:init           ← arranca: detecta caso de uso (nuevo / reingeniería / mantenimiento)
+2  /stark:requirements   ← material/legacy/intent → requirements.md (EARS)
+3  /stark:prototype      ← (transversal) requirements → mockup desplegable + loop con cliente
+4  /stark:design         ← requirements → design.md
+5  /stark:tasks          ← design → tasks.md
+6  /stark:build          ← ejecuta un lote (Slice) por sesión
 
-   /stark-review   ← transversal: revisa el diff actual contra los Principios (sobre-ingeniería + seguridad)
-   /stark-audit    ← transversal: audita el repo completo contra los Principios
+   /stark:review   ← transversal: revisa el diff actual contra los Principios (sobre-ingeniería + seguridad)
+   /stark:audit    ← transversal: audita el repo completo contra los Principios
 ```
 
 Cada fase termina en un **gate humano**: revisión y aprobación explícita antes de pasar a la siguiente — y la aprobación queda **sellada** (header estampado + receipt sha256 en `docs/.stark/receipts/`); la fase siguiente verifica el receipt antes de arrancar y se bloquea si el documento cambió después de aprobarse.
 
 #### Alternativa manual: invocar subagentes directamente
 
-Los comandos `/stark-*` orquestan subagentes (con `/agents` deberías ver 8). Si prefieres control fino, cada fase se puede invocar subagente por subagente — las invocaciones exactas están en [`REFERENCIA.md`](docs/documentacion/REFERENCIA.md), en la sección de cada fase.
+Los comandos `/stark:*` orquestan subagentes (con `/agents` deberías ver 8). Si prefieres control fino, cada fase se puede invocar subagente por subagente — las invocaciones exactas están en [`REFERENCIA.md`](docs/documentacion/REFERENCIA.md), en la sección de cada fase.
 
 ### Documentación completa
 
@@ -168,71 +149,69 @@ Los comandos `/stark-*` orquestan subagentes (con `/agents` deberías ver 8). Si
 ## Arquitectura del framework
 
 ```
-stark/
-├── .claude/
-│   ├── commands/                                     ← 8 comandos slash /stark-*
-│   │   ├── stark-init.md                             ← Fase 1: detecta caso de uso
-│   │   ├── stark-requirements.md                     ← Fase 2
-│   │   ├── stark-prototype.md                        ← Fase 3 (transversal)
-│   │   ├── stark-design.md                           ← Fase 4
-│   │   ├── stark-tasks.md                            ← Fase 5
-│   │   ├── stark-build.md                            ← Fase 6
-│   │   ├── stark-review.md                           ← transversal
-│   │   └── stark-audit.md                            ← transversal
-│   ├── agents/                                       ← 8 subagentes especializados
-│   │   ├── analista-entrevistas.md                  ← nuevo: material → requirements
-│   │   ├── arqueologo-codigo.md                      ← reingeniería: legacy → requirements
-│   │   ├── prototipador-visual.md                    ← (transversal) requirements → mockup desplegado
-│   │   ├── disenador-arquitecto.md                   ← construcción: requirements → design
-│   │   ├── descompositor-tareas.md                   ← construcción: design → tasks
-│   │   ├── analista-feature-mantenimiento.md         ← mantenimiento: intent + código prod → requirements (delta)
-│   │   ├── disenador-delta-mantenimiento.md          ← mantenimiento: requirements (delta) → design (delta)
-│   │   └── descompositor-riesgo-mantenimiento.md     ← mantenimiento: design (delta) → tasks (por riesgo)
-│   ├── skills/                                       ← 9 skills (7 constituciones SDD + 2 auxiliares)
-│       ├── sdd-requirements/SKILL.md                 ← construcción
-│       ├── sdd-prototype/SKILL.md                    ← transversal
-│       ├── sdd-design/SKILL.md                       ← construcción
-│       ├── sdd-tasks/SKILL.md                        ← construcción
-│       ├── sdd-requirements-mantenimiento/SKILL.md   ← mantenimiento
-│       ├── sdd-design-delta/SKILL.md                 ← mantenimiento
-│       ├── sdd-tasks-risk/SKILL.md                   ← mantenimiento
-│       ├── onboarding/SKILL.md                       ← auxiliar: genera CLAUDE.md + BIG_PICTURE.md
-│       └── reglas-negocio/SKILL.md                   ← auxiliar: genera REGLAS_DE_NEGOCIO.md
-│   └── scripts/
-│       └── sello.py                                  ← autoridad RDD: receipts sha256, tags de
-│                                                       lote, hook pre-push
-├── docs/
-│   ├── inputs/                                       ← material crudo (nuevo)
-│   ├── analysis/                                     ← análisis previo (reingeniería)
-│   ├── features/                                     ← caso de uso mantenimiento
-│   │   └── <slug>/{intent,requirements,design,tasks}.md
-│   ├── requirements.md                               ← OUTPUT construcción
-│   ├── prototype/                                    ← OUTPUT prototipo
-│   ├── design.md                                     ← OUTPUT construcción
-│   ├── tasks.md                                      ← OUTPUT construcción
-│   ├── .stark/receipts/                              ← OUTPUT: receipts de aprobación (sha256) —
-│   │                                                   evidencia RDD, se commitea
-│   └── documentacion/
-│       ├── PRINCIPIOS.md                             ← filosofía (lema stark)
-│       ├── QUICKSTART.md                             ← empieza aquí (camino feliz)
-│       ├── REFERENCIA.md                             ← referencia detallada por fase
-│       ├── TROUBLESHOOTING.md                        ← problemas comunes
-│       └── DECISIONES.md                             ← decisiones de diseño (prototipo + mantenimiento)
+stark/                                   ← este repo ES el plugin (y la raíz de su marketplace)
+├── .claude-plugin/
+│   ├── plugin.json                      ← manifiesto: name "stark" (prefijo de /stark:*), versión, autora, MIT
+│   └── marketplace.json                 ← catálogo "iamgabstark": /plugin marketplace add GabrielaStark/stark
+├── commands/                            ← 8 comandos slash /stark:*
+│   ├── init.md                          ← Fase 1: detecta caso de uso
+│   ├── requirements.md                  ← Fase 2
+│   ├── prototype.md                     ← Fase 3 (transversal)
+│   ├── design.md                        ← Fase 4
+│   ├── tasks.md                         ← Fase 5
+│   ├── build.md                         ← Fase 6
+│   ├── review.md                        ← transversal
+│   └── audit.md                         ← transversal
+├── agents/                              ← 8 subagentes especializados
+│   ├── analista-entrevistas.md          ← nuevo: material → requirements
+│   ├── arqueologo-codigo.md             ← reingeniería: legacy → requirements
+│   ├── prototipador-visual.md           ← (transversal) requirements → mockup desplegado
+│   ├── disenador-arquitecto.md          ← construcción: requirements → design
+│   ├── descompositor-tareas.md          ← construcción: design → tasks
+│   ├── analista-feature-mantenimiento.md         ← mantenimiento: intent + código prod → requirements (delta)
+│   ├── disenador-delta-mantenimiento.md          ← mantenimiento: requirements (delta) → design (delta)
+│   └── descompositor-riesgo-mantenimiento.md     ← mantenimiento: design (delta) → tasks (por riesgo)
+├── skills/                              ← 9 skills (7 constituciones SDD + 2 auxiliares)
+│   ├── sdd-requirements/SKILL.md        ← construcción
+│   ├── sdd-prototype/SKILL.md           ← transversal
+│   ├── sdd-design/SKILL.md              ← construcción
+│   ├── sdd-tasks/SKILL.md               ← construcción
+│   ├── sdd-requirements-mantenimiento/SKILL.md   ← mantenimiento
+│   ├── sdd-design-delta/SKILL.md        ← mantenimiento
+│   ├── sdd-tasks-risk/SKILL.md          ← mantenimiento
+│   ├── onboarding/SKILL.md              ← auxiliar: genera CLAUDE.md + BIG_PICTURE.md
+│   └── reglas-negocio/SKILL.md          ← auxiliar: genera REGLAS_DE_NEGOCIO.md
 ├── scripts/
-│   ├── verificar.py                                  ← auto-verificación del framework
-│   └── test_sello.py                                 ← suite RDD: 50+ escenarios en repos git
-│                                                       temporales (CI corre ambos en cada push)
-└── templates/
-    ├── intent.md                                     ← se copia y llena (input de mantenimiento)
-    ├── CONSTITUTION.md                               ← se copia a la raíz y llena (decisiones
-    │                                                   inmutables del proyecto)
-    └── (resto)                                       ← esqueletos de referencia de los artefactos;
-                                                        la fuente única de estructura son los skills
+│   ├── sello.py                         ← autoridad RDD: receipts sha256, tags de lote, hook pre-push
+│   │                                      (instalar-hook deja su copia autónoma stark-sello.py en .git/hooks/)
+│   ├── verificar.py                     ← auto-verificación del framework (incluye el manifiesto del plugin)
+│   └── test_sello.py                    ← suite RDD: 50+ escenarios en repos git temporales (CI corre ambos)
+├── templates/
+│   ├── intent.md                        ← /stark:init lo copia a docs/features/<slug>/ (input de mantenimiento)
+│   ├── CONSTITUTION.md                  ← se copia a la raíz de tu proyecto y se llena (decisiones inmutables)
+│   └── (resto)                          ← esqueletos de referencia; la fuente única de estructura son los skills
+└── docs/documentacion/
+    ├── PRINCIPIOS.md                    ← filosofía (lema stark)
+    ├── QUICKSTART.md                    ← empieza aquí (camino feliz)
+    ├── REFERENCIA.md                    ← referencia detallada por fase
+    ├── TROUBLESHOOTING.md               ← problemas comunes
+    └── DECISIONES.md                    ← decisiones de diseño (prototipo + mantenimiento)
 ```
 
-Este árbol es el repo de **stark**. En **tu proyecto** solo se commitea lo que tú escribes: tu código y tus specs de `docs/`. Todo lo demás es herramienta, y por eso va gitignoreado y vive solo en tu disco — `.claude/`, `templates/`, `scripts/`, el workflow de CI, `docs/documentacion/`, `docs/features/README.md` y `LICENSE.stark` (ver la regla de oro del Quick Start).
+Los comandos, agentes y skills citan la herramienta por `${CLAUDE_PLUGIN_ROOT}/...`: Claude Code sustituye esa variable por la ruta real del plugin instalado, así que nada de arriba necesita existir en tu proyecto. Lo que sí vive en **tu** repo lo escribes tú con stark:
 
----
+```
+tu-proyecto/
+├── CONSTITUTION.md                      ← opcional: decisiones inmutables del proyecto
+├── docs/
+│   ├── inputs/                          ← material crudo (nuevo)
+│   ├── analysis/                        ← análisis previo (reingeniería)
+│   ├── requirements.md · design.md · tasks.md     ← OUTPUT construcción
+│   ├── prototype/                       ← OUTPUT prototipo
+│   ├── features/<slug>/{intent,requirements,design,tasks}.md   ← OUTPUT mantenimiento
+│   └── .stark/                          ← receipts de aprobación (sha256) + STARK.md — evidencia RDD, se commitea
+└── .git/hooks/{pre-push,stark-sello.py} ← el candado y su copia autónoma (git no los versiona)
+```
 
 ## Los casos de uso en una imagen
 
@@ -318,16 +297,16 @@ entrevistas               codigo                       mantenimiento
 
 ## Stack y requisitos
 
-- **Claude Code** instalado
+- **Claude Code** con soporte de plugins (probado con 2.1.303)
 - **Python 3.9+ y Git 2.29+** (los usa la autoridad de sellos `sello.py` y su suite de pruebas)
 - Acceso a modelo Claude Opus (recomendado para los 8 subagentes)
 - Material según el caso de uso:
   - Nuevo: entrevistas, transcripciones, formularios
   - Reingeniería: código legacy + arqueología previa
   - Mantenimiento: código en producción + descripción del feature
-- (Mantenimiento recomendado) Skills auxiliares `onboarding` y `reglas-negocio` (ya incluidas en `.claude/skills/`) para generar el sustrato (`CLAUDE.md`, `BIG_PICTURE.md`, `REGLAS_DE_NEGOCIO.md`)
+- (Mantenimiento recomendado) Skills auxiliares `onboarding` y `reglas-negocio` (incluidas en el plugin) para generar el sustrato (`CLAUDE.md`, `BIG_PICTURE.md`, `REGLAS_DE_NEGOCIO.md`)
 
-El repo se auto-verifica: `python3 scripts/verificar.py` (requiere PyYAML: `pip install -r requirements-dev.txt`) valida frontmatters, fences, links y nombres citados, y `python3 scripts/test_sello.py` (sin dependencias) corre los 50+ escenarios RDD; el CI ejecuta ambos en cada push. En tus proyectos, los sellos los verifica `python3 .claude/scripts/sello.py` (receipts sha256, tags de lote, hook pre-push).
+El repo se auto-verifica: `python3 scripts/verificar.py` (requiere PyYAML: `pip install -r requirements-dev.txt`) valida frontmatters, fences, links, nombres citados y el manifiesto del plugin; `python3 scripts/test_sello.py` (sin dependencias) corre los 50+ escenarios RDD; y `claude plugin validate --strict .` comprueba el empaquetado con el validador oficial. El CI ejecuta los tres en cada push. En tus proyectos, los sellos los verifica `sello.py` desde el plugin (lo corren los comandos `/stark:*`) o su copia `python3 .git/hooks/stark-sello.py` (receipts sha256, tags de lote, hook pre-push).
 
 ---
 
