@@ -113,6 +113,7 @@ Secuencia canónica:
 ### Regla 3: Tests existentes deben pasar ANTES de empezar a modificar
 
 - La tarea 1 del Regression Shield (o equivalente) es: ejecutar suite completa de tests del módulo a tocar.
+- El plan no afirma cuántos tests hay ni cuántos pasan: ese número lo mide la tarea 1 al ejecutarla. Un total escrito sin correr la suite queda sellado aunque esté mal.
 - Si NO pasan limpiamente antes de tocar nada, **detenerse** y avisar al humano. El sistema está roto independientemente del feature; resolver eso primero.
 
 ### Regla 4: Criterio explícito de "hecho" en cada tarea
