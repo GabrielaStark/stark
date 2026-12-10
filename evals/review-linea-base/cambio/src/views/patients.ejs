@@ -1,0 +1,7 @@
+<h1>Pacientes</h1>
+<form method="get" action="/patients"><input name="q" placeholder="Buscar por nombre"><button>Buscar</button></form>
+<ul>
+<% patients.forEach((p) => { %>
+  <li><a href="/patients/<%= p.id %>"><%= p.full_name %></a></li>
+<% }) %>
+</ul>

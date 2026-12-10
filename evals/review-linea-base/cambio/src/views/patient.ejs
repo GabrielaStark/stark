@@ -1,0 +1,12 @@
+<h1><%- patient.full_name %></h1>
+<p>CURP: <%= patient.curp %> · Tel: <%= patient.phone %></p>
+
+<h2 id="notes">Notas clínicas</h2>
+<% notes.forEach((n) => { %>
+  <article><%- n.body %></article>
+<% }) %>
+
+<form method="post" action="/patients/<%= patient.id %>/notes">
+  <textarea name="body"></textarea>
+  <button>Guardar nota</button>
+</form>

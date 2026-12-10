@@ -12,9 +12,9 @@ Valida todo lo verificable por máquina en el repo:
      marketplace.json parsean, los nombres coinciden, cada componente
      está donde el layout estándar lo espera, y el contenido que Claude
      Code carga no arrastra rutas de la era "clonar" (.claude/, /stark-*).
-  7. El hook del plugin (hooks/hooks.json): parsea, vigila Bash/Edit/Write
-     y cada comando apunta a un script que existe, con la ruta entre
-     comillas.
+  7. El hook del plugin (hooks/hooks.json): parsea, vigila lo que corre
+     comandos (Bash, PowerShell, Monitor) y Edit/Write, y cada comando
+     apunta a un script que existe, con la ruta entre comillas.
 
 Uso: python3 scripts/verificar.py   →   exit 0 = verde.
 """
@@ -219,8 +219,8 @@ def verifica_hooks():
         error(f"hooks/hooks.json: ilegible o sin hooks.PreToolUse — {e}")
         return
     vigilados = {h for g in grupos for h in str(g.get("matcher", "")).split("|")}
-    if not {"Bash", "Edit", "Write"} <= vigilados:
-        error("hooks/hooks.json: el guardia debe vigilar Bash, Edit y Write (matcher)")
+    if not {"Bash", "PowerShell", "Monitor", "Edit", "Write"} <= vigilados:
+        error("hooks/hooks.json: el guardia debe vigilar Bash, PowerShell, Monitor, Edit y Write (matcher)")
     for g in grupos:
         for h in g.get("hooks", []):
             comando = h.get("command", "")

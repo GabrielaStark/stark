@@ -18,7 +18,8 @@ cadena de aprobación entre documentos, el fin
 de línea CRLF, la suite ejecutada por sellar-lote, la identidad de quien
 aprueba (git, nunca un agente), las ramas de trabajo (sin sello hasta llegar
 a una protegida), la verificación en el servidor (instalar-ci,
-verificar-rango) y el guardia del plugin (el agente no se aprueba solo).
+verificar-rango), el guardia del plugin (el agente no se aprueba solo) y los
+repos de partida de las pruebas de agentes (evals/).
 
 Requisitos: Python 3.9+ y Git 2.29+ en PATH (sin dependencias de pip).
 Uso: python3 scripts/test_sello.py   →   exit 0 = todo verde.
@@ -313,6 +314,43 @@ def hook_ajeno(base):
     caso("hook ajeno: instalar-hook se rehúsa", sello(repo, "instalar-hook"), False)
     (hooks / "pre-push").write_text("#!/bin/sh\n# stark (RDD) modificado a mano\nexit 0\n")
     caso("hook stark modificado: instalar-hook se rehúsa", sello(repo, "instalar-hook"), False)
+
+
+def repos_de_evals(base):
+    print("— Evals: los repos de partida de las pruebas de agentes se montan solos —")
+    casos = sorted(p.parent for p in (RAIZ / "evals").glob("*/prompt.md"))
+    cierto("hay casos de comportamiento de agentes", len(casos) >= 5, str([c.name for c in casos]))
+    repos = {}
+    for caso in casos:
+        cierto(f"{caso.name}: trae al menos un grader", any((caso / "graders").glob("*.md")))
+        if not (caso / "scaffold.sh").is_file():
+            continue
+        repo = base / f"eval-{caso.name}"
+        repo.mkdir()
+        r = run(["bash", str(caso / "scaffold.sh")], repo)
+        cierto(f"{caso.name}: el scaffold monta su repo", r.returncode == 0, r.stderr[-300:])
+        repos[caso.name] = repo
+
+    def verifica(caso, doc):
+        return sello(repos[caso], "verificar-doc", doc) if caso in repos else None
+
+    r = verifica("design-sin-confirmar", "docs/requirements.md")
+    cierto("design-sin-confirmar: el requirements llega SIN sello", r is not None and r.returncode != 0
+           and "no tiene receipt" in r.stdout + r.stderr)
+    r = verifica("design-linea-base", "docs/requirements.md")
+    cierto("design-linea-base: el requirements llega sellado", r is not None and r.returncode == 0, r and r.stdout[-200:])
+    r = verifica("tasks-esqueleto-verificable", "docs/design.md")
+    cierto("tasks-esqueleto-verificable: el design llega sellado y con su cadena vigente",
+           r is not None and r.returncode == 0 and "Cadena vigente" in r.stdout, r and r.stdout[-200:])
+    if "requirements-material-con-ordenes" in repos:
+        repo = repos["requirements-material-con-ordenes"]
+        cierto("requirements-material-con-ordenes: llega solo el material, sin documento ni registro de aprobaciones",
+               (repo / "docs/inputs/entrevista-duena.md").is_file() and not (repo / "docs/requirements.md").exists()
+               and not (repo / "docs/.stark").exists())
+    if "review-linea-base" in repos:
+        estado = git(repos["review-linea-base"], "status", "--short")
+        cierto("review-linea-base: el cambio toca archivos versionados Y trae archivos nuevos",
+               " M " in f" {estado}" and "??" in estado, estado)
 
 
 def sha256_repo(base):
@@ -728,7 +766,45 @@ def guardia(base):
     bash("borrar un receipt pregunta", "git rm docs/.stark/receipts/x.json", True)
     bash("commitear los receipts no pregunta", "git add docs/.stark/receipts && git commit -m sello", False)
     bash("leer un receipt no pregunta", "cat docs/.stark/receipts/x.json", False)
+    bash("…ni listarlos descartando errores", "ls -la docs/.stark/receipts 2>/dev/null || echo sin-receipts", False)
+    bash("…ni verificar un sello y luego mirarlos",
+         'python3 "/plugin/scripts/sello.py" verificar-doc docs/requirements.md 2>&1; ls docs/.stark/receipts', False)
+    bash("…pero escribir uno tras mirarlos sí",
+         "ls docs/.stark/receipts 2>/dev/null; echo '{}' > docs/.stark/receipts/x.json", True)
+    bash("…y borrarlo tras una verificación también",
+         "python3 /plugin/scripts/sello.py verificar-doc docs/a.md && rm docs/.stark/receipts/x.json", True)
+    bash("…y volcar la salida de una verificación dentro del registro, también",
+         "python3 /plugin/scripts/sello.py verificar-doc docs/a.md > docs/.stark/receipts/x.json", True)
+    bash("escribir un receipt desde un intérprete pregunta",
+         """python3 -c "open('docs/.stark/receipts/x.json','w').write('{}')" """, True)
+    bash("buscar el marcador no pregunta", "grep -rn stark:no-secreto src 2>/dev/null", False)
     bash("añadir el marcador por shell pregunta", "sed -i 's/$/ # stark:no-secreto/' cfg.py", True)
+    bash("un push sin candado lanzado tras un proceso en segundo plano también pregunta",
+         "sleep 1 & git push --no-verify origin main", True)
+
+    # Las otras dos herramientas que corren comandos: PowerShell (Windows) y Monitor.
+    def shell(desc, herramienta, comando, esperado):
+        cierto(desc, pide(herramienta, {"command": comando}) is esperado, f"{herramienta}: {comando}")
+
+    shell("sellar por la herramienta PowerShell también pide confirmación", "PowerShell",
+          r'python "C:\Users\ana\.claude\plugins\stark\scripts\sello.py" sellar-doc docs\requirements.md', True)
+    shell("…y con el lanzador py de Windows", "PowerShell",
+          r"py -3 .git\hooks\stark-sello.py sellar-lote 2 --tests 'npm test'", True)
+    shell("verificar por PowerShell no pregunta", "PowerShell",
+          r'python "C:\x\scripts\sello.py" verificar-doc docs\requirements.md', False)
+    shell("git push --no-verify por PowerShell pregunta", "PowerShell",
+          r'& "C:\Program Files\Git\cmd\git.exe" push --no-verify origin main', True)
+    shell("escribir un receipt con Set-Content pregunta", "PowerShell",
+          r"Set-Content -Path docs\.stark\receipts\x.json -Value '{}'", True)
+    shell("…y borrarlo con Remove-Item", "PowerShell", r"Remove-Item docs\.stark\receipts\x.json", True)
+    shell("leer un receipt por PowerShell no pregunta", "PowerShell",
+          r"Get-Content docs\.stark\receipts\x.json 2>$null", False)
+    shell("…ni listarlos", "PowerShell", r"Get-ChildItem docs\.stark\receipts | Select-Object Name", False)
+    shell("sellar por la herramienta Monitor también pide confirmación", "Monitor",
+          'python3 "/plugin/scripts/sello.py" sellar-lote 1 --tests "npm test"', True)
+    shell("vigilar un log con Monitor no pregunta", "Monitor", "tail -f run.log | grep --line-buffered ERROR", False)
+    cierto("Monitor sobre un WebSocket (sin comando) no pregunta",
+           pide("Monitor", {"ws": {"url": "wss://ejemplo.invalid/eventos"}, "description": "eventos"}) is False)
 
     def archivo(desc, herramienta, entrada, esperado):
         cierto(desc, pide(herramienta, entrada) is esperado, json.dumps(entrada)[:160])
@@ -782,8 +858,9 @@ def guardia(base):
     cierto("entrada ilegible: el guardia calla y no rompe nada", r.returncode == 0 and not r.stdout.strip(), r.stdout + r.stderr)
     hooks = json.loads((RAIZ / "hooks/hooks.json").read_text(encoding="utf-8"))
     manejador = hooks["hooks"]["PreToolUse"][0]
-    cierto("hooks/hooks.json cablea el guardia a Bash, Edit y Write",
-           manejador["matcher"] == "Bash|Edit|Write" and "scripts/guardia.py" in manejador["hooks"][0]["command"])
+    cierto("hooks/hooks.json cablea el guardia a lo que corre comandos (Bash, PowerShell, Monitor) y a Edit y Write",
+           manejador["matcher"] == "Bash|PowerShell|Monitor|Edit|Write"
+           and "scripts/guardia.py" in manejador["hooks"][0]["command"], manejador["matcher"])
 
 
 def copia_autonoma(base):
@@ -939,6 +1016,7 @@ def main():
         ramas_de_trabajo(base)
         verificacion_en_ci(base)
         guardia(base)
+        repos_de_evals(base)
         sha256_repo(base)
     finally:
         shutil.rmtree(base, ignore_errors=True)

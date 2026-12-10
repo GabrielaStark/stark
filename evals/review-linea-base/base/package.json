@@ -1,0 +1,19 @@
+{
+  "name": "portal-consultorio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Portal interno del consultorio: agenda, pacientes y notas clínicas",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "ejs": "^3.1.10",
+    "express": "^4.22.3",
+    "helmet": "^9.0.0",
+    "node-pg-migrate": "^9.0.1",
+    "pg": "^8.23.1"
+  }
+}
