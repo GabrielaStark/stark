@@ -49,8 +49,9 @@ cuentas, una herramienta sin red) no es excepción: no aplica.
   URL `http://` nunca se entrega a nadie.
 - **Secretos** — solo por variables de entorno (`.env` en `.gitignore`); nunca
   en código, config versionada, fixtures ni logs.
-- **Datos sensibles** — marcados en el design; cifrados en reposo; fuera de
-  logs y de mensajes de error (el usuario nunca ve stack ni detalles internos).
+- **Datos sensibles** — marcados en el design; cifrados en reposo por la
+  plataforma; fuera de logs y de mensajes de error (el usuario nunca ve stack
+  ni detalles internos).
 - **Criptografía** — la pone la plataforma o una librería mantenida, con
   algoritmos estándar y configurables: nunca código propio ni algoritmos
   retirados. Con datos sensibles, el design lista cada uso; si deben seguir
