@@ -2,7 +2,7 @@
 
 ## 2.3.0 — seguridad de hoy, sin pasos nuevos
 
-Mismos comandos, mismos gates. Cambia el piso de seguridad de lo que stark construye (`sello.py` sigue en 0.5.0).
+Mismos comandos, mismos gates. Cambia el piso de seguridad de lo que stark construye (`sello.py` 0.5.1).
 
 - **Una sola línea base de seguridad.** El Principio 2 deja de ser una frase: lista los puntos que todo lo construido cumple, y build, review y los skills de design apuntan a ella en vez de repetirla. Se aplica sin preguntar; apartarse de un punto es una excepción que se escribe como ADR en el design y apruebas tú en el gate de siempre.
 - **Tres huecos cerrados.** Cifrado en tránsito con cabeceras de seguridad; límite de intentos donde se aceptan credenciales; dependencias con lockfile y comprobadas en el registro oficial antes de instalarse (un agente puede citar un paquete que no existe).
@@ -11,6 +11,8 @@ Mismos comandos, mismos gates. Cambia el piso de seguridad de lo que stark const
 - **El prototipo también cumple.** El `server.js` del molde suma cabeceras de seguridad y un límite de intentos (10 fallos en 15 minutos), versiona su `package-lock.json`, y la URL del cliente es siempre `https://`.
 - **`/stark:audit` revisa la línea base** contra el repo completo: sirve para medir un proyecto ya construido.
 - **Mantenimiento.** El código nuevo cumple la línea base; las brechas del sistema heredado se listan en el design delta y decides tú — ni se copian ni se arreglan en silencio.
+- **El candado ya no depende de que Python se llame `python3`.** El hook de push prueba `python3`, `python` y `py -3` y usa el primero que arranca (en Windows el nombre suele ser otro); si no hay ninguno, lo dice y bloquea. Los hooks ya instalados se actualizan solos. Probado simulando esos nombres, no en un Windows real.
+- **El guardia no se salta ni se apaga en silencio.** En el modo de Claude Code que salta permisos nadie vería la pregunta: ahí el guardia niega en vez de preguntar, y sellar queda para tu terminal. Apagar los hooks (`disableAllHooks`) desde un proyecto stark también pide tu confirmación.
 
 El límite, dicho de frente: stark no ve tu servidor. Lo poscuántico depende de lo que corre ahí: el design lo deja escrito y solo la comprobación del esqueleto lo vuelve un hecho.
 

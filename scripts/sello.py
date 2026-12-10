@@ -104,7 +104,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 SCHEMA = 2
 CANONICALIZACION = "checkbox-v2"
 CANONICALIZACIONES = ("checkbox-v1", "checkbox-v2")
@@ -932,6 +932,29 @@ def contenido_hook(version: str = VERSION) -> str:
         "# depende de tener el plugin stark instalado ni de dónde esté.\n"
         'DIR="$(cd "$(dirname "$0")" && pwd)" || exit 1\n'
         'cd "$(git rev-parse --show-toplevel)" || exit 1\n'
+        "# Python 3 no se llama igual en todos los sistemas (en Windows suele ser\n"
+        "# `python` o `py -3`): se usa el primero que de verdad arranca.\n"
+        'for PY in python3 python "py -3"; do\n'
+        '  if $PY -c "import sys; sys.exit(0 if sys.version_info[0] == 3 else 1)" </dev/null >/dev/null 2>&1; then\n'
+        f'    exec $PY "$DIR/{NOMBRE_COPIA}" verificar-push --remoto "$1" --url "$2"\n'
+        "  fi\n"
+        "done\n"
+        'echo "stark: no encuentro Python 3 (probé python3, python y py -3); sin él no puedo verificar este push." >&2\n'
+        "exit 1\n"
+    )
+
+
+def contenido_hook_v2(version: str) -> str:
+    # sello.py 0.3–0.5.0: el hook llamaba a `python3` con nombre fijo.
+    return (
+        "#!/bin/sh\n"
+        f"# {MARCADOR_HOOK}: bloquea el push de código no sellado. Instalado por sello.py v{version}.\n"
+        "# No editar: la instalación verifica el contenido exacto. Para encadenar tus\n"
+        "# propios checks, crea tu hook aparte y llama a este script desde ahí.\n"
+        f"# Corre la copia {NOMBRE_COPIA} que vive junto a este hook: el candado no\n"
+        "# depende de tener el plugin stark instalado ni de dónde esté.\n"
+        'DIR="$(cd "$(dirname "$0")" && pwd)" || exit 1\n'
+        'cd "$(git rev-parse --show-toplevel)" || exit 1\n'
         f'exec python3 "$DIR/{NOMBRE_COPIA}" verificar-push --remoto "$1" --url "$2"\n'
     )
 
@@ -951,7 +974,7 @@ def contenido_hook_v1(version: str) -> str:
 def hook_es_de_stark(texto: str) -> bool:
     """¿Este hook lo escribió sello.py (cualquier versión, v1 incluida) y nadie lo editó?"""
     comodin = "\x00VERSION\x00"
-    for plantilla in (contenido_hook(comodin), contenido_hook_v1(comodin)):
+    for plantilla in (contenido_hook(comodin), contenido_hook_v2(comodin), contenido_hook_v1(comodin)):
         patron = re.escape(plantilla).replace(re.escape(comodin), r"[0-9A-Za-z._-]+")
         if re.fullmatch(patron, texto):
             return True

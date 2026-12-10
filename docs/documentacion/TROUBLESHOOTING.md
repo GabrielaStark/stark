@@ -88,7 +88,7 @@ Es el candado de secretos del mismo hook: escanea cada commit empujado — docs 
 
 ### "Claude Code me pide confirmar cada sellado"
 
-Es a propósito: sellar es tu firma, y el plugin no deja que el agente la ponga por ti. Un clic por gate — y a cambio ya no hace falta escribir "apruebo": invocar la fase siguiente y confirmar es todo. Lo mismo te pregunta si el agente intenta `git push --no-verify`, crear a mano un tag `stark-lote-*`, tocar `docs/.stark/` o eximir una línea del candado de secretos. Si no reconoces lo que vas a confirmar, no confirmes.
+Es a propósito: sellar es tu firma, y el plugin no deja que el agente la ponga por ti. Un clic por gate — y a cambio ya no hace falta escribir "apruebo": invocar la fase siguiente y confirmar es todo. Lo mismo te pregunta si el agente intenta `git push --no-verify`, crear a mano un tag `stark-lote-*`, tocar `docs/.stark/` o eximir una línea del candado de secretos. Si no reconoces lo que vas a confirmar, no confirmes. En el modo que salta permisos no hay a quién preguntar: ahí el plugin lo niega y sellas tú desde la terminal (`python3 .git/hooks/stark-sello.py sellar-lote <id> --tests "<suite>"`).
 
 ### "sello dice que la identidad de git es la de un agente"
 

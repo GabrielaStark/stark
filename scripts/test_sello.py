@@ -13,7 +13,8 @@ docs incluidos, marcador stark:no-secreto, aviso sin el valor, huellas
 exentas, fugas realistas y falsos positivos), la copia autónoma del hook
 (stark v2: la herramienta vive en el plugin, FUERA del repo; el hook corre
 su propia copia, sobrevive a que el plugin desaparezca y se pone al día
-sola; el hook v1 migra), la cadena de aprobación entre documentos, el fin
+sola; el hook v1 migra; no depende de que Python se llame python3), la
+cadena de aprobación entre documentos, el fin
 de línea CRLF, la suite ejecutada por sellar-lote, la identidad de quien
 aprueba (git, nunca un agente), las ramas de trabajo (sin sello hasta llegar
 a una protegida), la verificación en el servidor (instalar-ci,
@@ -23,6 +24,7 @@ Requisitos: Python 3.9+ y Git 2.29+ en PATH (sin dependencias de pip).
 Uso: python3 scripts/test_sello.py   →   exit 0 = todo verde.
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -752,6 +754,30 @@ def guardia(base):
              "new_string": 'K = "y"  # stark:no-secreto'}, False)
     archivo("una edición cualquiera no pregunta", "Edit",
             {"file_path": str(proyecto / "app.py"), "old_string": "a", "new_string": "b"}, False)
+    def decide(herramienta, entrada, modo, cwd=proyecto):
+        r = run([sys.executable, str(script)], base, stdin=json.dumps(
+            {"tool_name": herramienta, "cwd": str(cwd), "permission_mode": modo, "tool_input": entrada}))
+        try:
+            return json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"]
+        except (ValueError, KeyError):
+            return "calla"
+
+    sellar = {"command": 'python3 "/plugin/scripts/sello.py" sellar-lote 3'}
+    cierto("en modo normal, sellar PREGUNTA", decide("Bash", sellar, "default") == "ask")
+    cierto("en modo automático también pregunta", decide("Bash", sellar, "auto") == "ask")
+    cierto("en el modo que salta permisos, sellar se NIEGA (nadie vería la pregunta)",
+           decide("Bash", sellar, "bypassPermissions") == "deny")
+    cierto("…igual que tocar el registro de aprobaciones",
+           decide("Write", {"file_path": receipt, "content": "{}"}, "bypassPermissions") == "deny")
+    cierto("…y lo que no es una firma sigue sin estorbar",
+           decide("Bash", {"command": "git status && npm test"}, "bypassPermissions") == "calla")
+    ajustes = '{"disableAllHooks": true}'
+    archivo("apagar los hooks de Claude Code desde un proyecto stark pregunta", "Write",
+            {"file_path": str(proyecto / ".claude/settings.json"), "content": ajustes}, True)
+    bash("…también por shell", f"echo '{ajustes}' > .claude/settings.local.json", True)
+    bash("…leer el ajuste no pregunta", "grep -rn disableAllHooks .claude/", False)
+    cierto("…y fuera de un proyecto stark el guardia no se mete",
+           pide("Write", {"file_path": str(fuera / ".claude/settings.json"), "content": ajustes}, cwd=fuera) is False)
     r = run([sys.executable, str(script)], base, stdin="esto no es json")
     cierto("entrada ilegible: el guardia calla y no rompe nada", r.returncode == 0 and not r.stdout.strip(), r.stdout + r.stderr)
     hooks = json.loads((RAIZ / "hooks/hooks.json").read_text(encoding="utf-8"))
@@ -823,6 +849,66 @@ def copia_autonoma(base):
     (hooks / "stark-sello.py").write_text(SELLO_SRC)
 
 
+def hook_portable(base):
+    print("— El hook no depende de que Python se llame python3 (Windows) —")
+    remoto = base / "remoto-portable.git"
+    run(["git", "init", "-q", "--bare", str(remoto)], base)
+    repo = nuevo_repo(base, "proyecto-portable")
+    (repo / "app.py").write_text("v1\n")
+    (repo / "docs/doc.md").write_text("# Doc\n\n> Estado: PENDIENTE\n\nx\n")
+    commit_todo(repo, "inicial")
+    git(repo, "remote", "add", "origin", str(remoto))
+    caso("instalar-hook", sello(repo, "instalar-hook"), True)
+    hook = hooks_de(repo) / "pre-push"
+    hook.write_text(
+        "#!/bin/sh\n"
+        "# stark (RDD): bloquea el push de código no sellado. Instalado por sello.py v0.5.0.\n"
+        "# No editar: la instalación verifica el contenido exacto. Para encadenar tus\n"
+        "# propios checks, crea tu hook aparte y llama a este script desde ahí.\n"
+        "# Corre la copia stark-sello.py que vive junto a este hook: el candado no\n"
+        "# depende de tener el plugin stark instalado ni de dónde esté.\n"
+        'DIR="$(cd "$(dirname "$0")" && pwd)" || exit 1\n'
+        'cd "$(git rev-parse --show-toplevel)" || exit 1\n'
+        'exec python3 "$DIR/stark-sello.py" verificar-push --remoto "$1" --url "$2"\n'
+    )
+    caso("el hook 0.5.0 (python3 con nombre fijo) se reconoce como propio…", sello(repo, "verificar-doc", "docs/doc.md"), False)
+    cierto("…y cualquier comando del plugin lo pone al día: prueba python3, python y py -3",
+           'for PY in python3 python "py -3"' in hook.read_text())
+    caso("sellar doc (activa el candado)", sello(repo, "sellar-doc", "docs/doc.md", "--por", "Gabriela"), True)
+    commit_todo(repo, "doc sellado")
+    (repo / "app.py").write_text("v2 sin sellar\n")
+    commit_todo(repo, "código sin sellar")
+
+    def empuja_con(carpeta):
+        entorno = dict(os.environ, PATH=f"{carpeta}{os.pathsep}{os.environ['PATH']}")
+        return subprocess.run(["git", "push", "-q", "-u", "origin", "main"], cwd=repo,
+                              capture_output=True, text=True, env=entorno)
+
+    def ejecutable(ruta, texto):
+        ruta.write_text(texto)
+        ruta.chmod(0o755)
+
+    roto = '#!/bin/sh\necho "Python was not found; run without arguments to install from the Microsoft Store" >&2\nexit 49\n'
+    solo_python = base / "bin-solo-python"
+    solo_python.mkdir()
+    ejecutable(solo_python / "python3", roto)  # como el alias de la tienda de Windows
+    ejecutable(solo_python / "python", f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    r = empuja_con(solo_python)
+    salida = r.stdout + r.stderr
+    cierto("con python3 roto y python sano, el hook SIGUE verificando: bloquea lo no sellado",
+           r.returncode != 0 and "sin sellar" in salida.lower() and "no encuentro Python" not in salida, salida)
+    sin_python = base / "bin-sin-python"
+    sin_python.mkdir()
+    for nombre in ("python3", "python", "py"):
+        ejecutable(sin_python / nombre, roto)
+    r = empuja_con(sin_python)
+    cierto("sin ningún Python, el push se bloquea y dice por qué",
+           r.returncode != 0 and "no encuentro Python 3" in r.stderr, r.stdout + r.stderr)
+    caso("validado el lote, se sella", sello(repo, "sellar-lote", "1", "--por", "Gabriela"), True)
+    r = empuja_con(solo_python)
+    cierto("…y con python3 roto y python sano, el push sellado pasa", r.returncode == 0, r.stdout + r.stderr)
+
+
 def untracked_oculto(base):
     print("— Config local no debilita el sello (P2-02) —")
     repo = nuevo_repo(base, "proyecto-unt", status_showUntrackedFiles="no")
@@ -842,6 +928,7 @@ def main():
     try:
         flujo_principal(base)
         copia_autonoma(base)
+        hook_portable(base)
         hooks_path(base)
         hook_ajeno(base)
         untracked_oculto(base)

@@ -14,12 +14,16 @@ Pide confirmación para:
 - escribir en docs/.stark/ (receipts, exenciones de secretos, config): es
   el registro de aprobaciones — lo escribe sello.py;
 - añadir a mano el marcador stark:no-secreto o un sello visible
-  `> Aprobado por`.
+  `> Aprobado por`;
+- apagar los hooks de Claude Code (`disableAllHooks`) desde un proyecto
+  stark: apagaría este guardia.
+
+En el modo que salta permisos nadie vería la pregunta: ahí no pregunta,
+NIEGA, y la persona lo hace desde su terminal.
 
 Límites (dichos de frente): es un guardia contra el descuido del agente, no
-un muro — un comando ofuscado lo esquiva, y en los modos de Claude Code que
-no preguntan, la confirmación depende de Claude Code. La verificación dura
-sigue siendo sello.py (hashes, hook pre-push, CI).
+un muro — un comando ofuscado lo esquiva. La verificación dura sigue siendo
+sello.py (hashes, hook pre-push, CI).
 
 Nunca rompe el flujo: ante cualquier entrada inesperada sale en 0 sin opinar.
 """
@@ -30,6 +34,12 @@ import sys
 from pathlib import Path
 
 MARCADOR = "stark:no-secreto"
+APAGA_HOOKS = "disableAllHooks"
+MOTIVO_HOOKS = (
+    f"stark · `{APAGA_HOOKS}` apaga los hooks de Claude Code, este guardia incluido: el agente podría sellar "
+    "sin que nadie confirme. Acepta solo si es una decisión tuya."
+)
+MODO = ""  # permission_mode de la sesión; lo fija main()
 SELLO_VISIBLE_RE = re.compile(r"(?m)^> Aprobado por ")
 SELLAR_RE = re.compile(
     r"""(?:sello|stark-sello)\.py["']?\s+(sellar-doc|sellar-lote)\b"""
@@ -47,10 +57,16 @@ TAG_SOLO_LECTURA = ("-l", "--list", "-n", "--contains", "--no-contains", "--poin
 
 
 def pregunta(motivo: str) -> None:
+    sin_humano = "bypass" in MODO.lower()
+    if sin_humano:
+        motivo += (
+            " — Esta sesión corre en un modo que no pide confirmaciones, así que el agente no puede hacerlo: "
+            "hazlo tú desde tu terminal, o cambia de modo y repite."
+        )
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
+            "permissionDecision": "deny" if sin_humano else "ask",
             "permissionDecisionReason": motivo,
         }
     }, ensure_ascii=False))
@@ -145,9 +161,12 @@ def revisa_git(comando: str, en_stark: bool) -> None:
 
 
 def revisa_bash(comando: str, cwd: str) -> None:
+    en_stark = es_proyecto_stark(cwd)
     revisa_sellado(comando)
-    revisa_git(comando, es_proyecto_stark(cwd))
+    revisa_git(comando, en_stark)
     if ESCRIBE_RE.search(comando):
+        if en_stark and APAGA_HOOKS in comando:
+            pregunta(MOTIVO_HOOKS)
         if REGISTRO_RE.search(comando):
             pregunta(
                 "stark · docs/.stark/ es el registro de aprobaciones (receipts, exenciones de secretos, ramas "
@@ -160,7 +179,7 @@ def revisa_bash(comando: str, cwd: str) -> None:
             )
 
 
-def revisa_archivo(entrada: dict) -> None:
+def revisa_archivo(entrada: dict, cwd: str) -> None:
     ruta = str(entrada.get("file_path") or entrada.get("notebook_path") or "").replace("\\", "/")
     if "/docs/.stark/" in "/" + ruta:
         pregunta(
@@ -180,6 +199,10 @@ def revisa_archivo(entrada: dict) -> None:
             f"stark · `{MARCADOR}` exime una línea del candado de secretos. Esa decisión es de una persona: "
             "acepta solo si confirmaste que NO es una credencial real."
         )
+    if nuevo.count(APAGA_HOOKS) > viejo.count(APAGA_HOOKS) and (
+        es_proyecto_stark(cwd) or (ruta and es_proyecto_stark(str(Path(ruta).parent)))
+    ):
+        pregunta(MOTIVO_HOOKS)
     if len(SELLO_VISIBLE_RE.findall(nuevo)) > len(SELLO_VISIBLE_RE.findall(viejo)):
         pregunta(
             "stark · la línea `> Aprobado por` es el sello visible de un documento: la estampa `sello.py sellar-doc` "
@@ -188,14 +211,17 @@ def revisa_archivo(entrada: dict) -> None:
 
 
 def main() -> None:
+    global MODO
     try:
         datos = json.load(sys.stdin)
+        MODO = str(datos.get("permission_mode") or "")
         herramienta = datos.get("tool_name")
         entrada = datos.get("tool_input") or {}
+        cwd = str(datos.get("cwd") or "")
         if herramienta == "Bash":
-            revisa_bash(str(entrada.get("command") or ""), str(datos.get("cwd") or ""))
+            revisa_bash(str(entrada.get("command") or ""), cwd)
         elif herramienta in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
-            revisa_archivo(entrada)
+            revisa_archivo(entrada, cwd)
     except SystemExit:
         raise
     except Exception:  # noqa: BLE001 — el guardia nunca tumba la herramienta que vigila
