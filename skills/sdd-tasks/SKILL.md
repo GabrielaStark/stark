@@ -137,6 +137,7 @@ Cada tarea en `tasks.md` SIEMPRE tiene esta estructura:
   - Caso éxito: payload válido + autenticado → 201
   - Caso error: campo faltante → 400 con error tipado
   - Caso error: sin sesión → 403
+  - Caso error: recurso de otro usuario → 403/404
   - _Requirements: 1.1, 1.2_
 ```
 
@@ -158,6 +159,7 @@ El agrupamiento de headers depende de `delivery_strategy`. El **default es `vert
 - [ ] 1. [Scaffolding + config + un hilo pasante end-to-end trivial]
   - Fundación mínima desplegable: el sistema arranca, se despliega y atraviesa todas las capas con un end-to-end mínimo real.
   - Solo lo imprescindible para que exista algo desplegable. NO mete features completas.
+  - Incluye `.gitignore` con `.env` y un `.env.example` solo con nombres de variables: ningún secreto nace versionado.
   - _Requirements: -_
 
 ## Slice 1: [nombre de la feature]
@@ -300,7 +302,7 @@ La unidad de ejecución es el **lote**: en modo vertical (default), un lote = UN
 1. **Conversación nueva**. El agente lee COMPLETOS `tasks.md`, `requirements.md` y `design.md`, UNA sola vez.
 2. El agente ejecuta las tareas del lote **una por una, en orden numérico**, únicamente desde lo especificado. Si algo es ambiguo, se detiene y pregunta — no infiere.
 3. Al terminar cada tarea reporta: archivos tocados, criterio de hecho, resultado de tests. **NO marca `[x]`**.
-4. **El humano revisa el lote completo** (corre tests, verifica cada criterio de hecho) y marca `[x]` solo lo que pasa. `/stark:build` sella entonces el commit validado con un **annotated tag** (`sello.py sellar-lote`) — la autoridad del sello es el tag, no una línea en este archivo. El hook pre-push bloquea el push si el árbol cambió después de la validación (dirty, untracked o commits sin sellar): se revalida, no se entrega.
+4. **El humano revisa el lote completo** (corre tests, verifica cada criterio de hecho) y marca `[x]` solo lo que pasa. `/stark:build` sella entonces el commit validado con un **annotated tag** (`sello.py sellar-lote`) — la autoridad del sello es el tag, no una línea en este archivo. Con `--tests "<cmd>"`, sello ejecuta la suite sobre ese commit y solo sella en verde. El hook pre-push bloquea el push si el árbol cambió después de la validación (dirty, untracked o commits sin sellar): se revalida, no se entrega.
 5. Siguiente lote: en la misma conversación si sigue sana (contexto ya cargado), o conversación nueva.
 
 Las tareas de **validación intermedia** van SOLAS, nunca loteadas: son puntos de control donde el humano decide si el bloque anterior quedó bien.

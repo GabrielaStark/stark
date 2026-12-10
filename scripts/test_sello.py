@@ -9,9 +9,12 @@ core.hooksPath, tag lightweight, colisión de receipts, alias de ruta,
 symlinks, checkboxes que no invalidan, receipts malformados, borrado de
 tags, clon con candado heredado, repos SHA-256, la firma de origen
 (una sola vez, no se regenera), el candado de secretos (siempre activo,
-docs incluidos, marcador stark:no-secreto) y la copia autónoma del hook
+docs incluidos, marcador stark:no-secreto, aviso sin el valor, huellas
+exentas, fugas realistas y falsos positivos), la copia autónoma del hook
 (stark v2: la herramienta vive en el plugin, FUERA del repo; el hook corre
-su propia copia y sobrevive a que el plugin desaparezca; el hook v1 migra).
+su propia copia, sobrevive a que el plugin desaparezca y se pone al día
+sola; el hook v1 migra), la cadena de aprobación entre documentos, el fin
+de línea CRLF y la suite ejecutada por sellar-lote.
 
 Requisitos: Python 3.9+ y Git 2.29+ en PATH (sin dependencias de pip).
 Uso: python3 scripts/test_sello.py   →   exit 0 = todo verde.
@@ -59,6 +62,12 @@ def caso(desc, resultado, esperado_ok):
             f"{desc}\n    exit={resultado.returncode}"
             f"\n    stdout: {resultado.stdout.strip()}\n    stderr: {resultado.stderr.strip()}"
         )
+
+
+def cierto(desc, condicion, detalle=""):
+    print(f"  {'✅' if condicion else '❌'} {desc}")
+    if not condicion:
+        FALLOS.append(f"{desc}\n    {detalle}")
 
 
 def commit_todo(repo, msg):
@@ -168,10 +177,17 @@ def flujo_principal(base):
     caso("id de lote inválido se rechaza", sello(repo, "sellar-lote", "lote uno", "--por", "Gabriela"), False)
     caso("sellar-lote con namespace de feature", sello(repo, "sellar-lote", "feature-a-1", "--por", "Gabriela"), True)
     caso("un lote se sella una sola vez", sello(repo, "sellar-lote", "feature-a-1", "--por", "Gabriela"), False)
+    caso("instalar-hook activó push.followTags en el repo",
+         run(["git", "config", "--local", "--get", "push.followTags"], repo), True)
     caso("push del código SIN su tag se rechaza (evidencia debe viajar)",
-         run(["git", "push", "-q", "origin", "main"], repo), False)
-    caso("push de rama y tag JUNTOS pasa",
+         run(["git", "-c", "push.followTags=false", "push", "-q", "origin", "main"], repo), False)
+    caso("con followTags, `git push` a secas lleva el tag solo",
+         run(["git", "push", "-q", "origin", "main"], repo), True)
+    caso("nombrar el tag a mano sigue valiendo",
          run(["git", "push", "-q", "origin", "main", "refs/tags/stark-lote-feature-a-1"], repo), True)
+    (repo / "CHANGELOG.md").write_text("# Changelog\n\n- demo\n")
+    commit_todo(repo, "changelog")
+    caso("CHANGELOG.md es documentación: pasa sin sello", run(["git", "push", "-q", "origin", "main"], repo), True)
 
     print("— Por commit, no por diff neto (P1-03) —")
     (repo / "docs/notas.md").write_text("notas\n")
@@ -375,8 +391,147 @@ def candado_secretos(base):
     (repo / "app.py").write_text(f'v2\nTOKEN = "{aws}"\n')
     commit_todo(repo, "lote con fuga")
     caso("sellar-lote s1", sello(repo, "sellar-lote", "s1", "--por", "Gabriela"), True)
-    caso("ni un lote sellado cuela un secreto: push bloqueado",
-         run(["git", "push", "-q", "origin", "main", "refs/tags/stark-lote-s1"], repo), False)
+    r = run(["git", "push", "-q", "origin", "main", "refs/tags/stark-lote-s1"], repo)
+    caso("ni un lote sellado cuela un secreto: push bloqueado", r, False)
+    salida = r.stdout + r.stderr
+    cierto("el aviso NO imprime el valor del secreto", aws not in salida, salida)
+    cierto("el aviso da archivo y línea", "app.py:2" in salida, salida)
+
+
+def fugas_realistas(base):
+    print("— Candado de secretos: fugas realistas y falsos positivos —")
+    remoto = base / "remoto-fugas.git"
+    run(["git", "init", "-q", "--bare", str(remoto)], base)
+    repo = nuevo_repo(base, "proyecto-fugas")
+    (repo / "app.py").write_text("v1\n")
+    commit_todo(repo, "inicial")
+    git(repo, "remote", "add", "origin", str(remoto))
+    caso("instalar-hook", sello(repo, "instalar-hook"), True)
+    caso("push inicial pasa", run(["git", "push", "-q", "-u", "origin", "main"], repo), True)
+    punto = git(repo, "rev-parse", "HEAD")
+
+    def empuja(desc, archivo, contenido, esperado_ok):
+        destino = repo / archivo
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(contenido + "\n")
+        commit_todo(repo, "prueba")
+        r = run(["git", "push", "-q", "origin", "main"], repo)
+        caso(desc, r, esperado_ok)
+        git(repo, "reset", "-q", "--hard", punto)
+        git(repo, "clean", "-q", "-fd")
+        return r
+
+    # Fakes construidos por partes: que el propio candado no muerda este test.
+    clave = "Sup3rS3" + "cret2026xx"
+    jwt = ".".join(["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", "eyJyb2xlIjoic2VydmljZV9yb2xlIn0", "abcDEF123456789abcDEF123456789abcDEF1234"])
+    jwt_anon = ".".join(["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", "eyJyb2xlIjoiYW5vbiJ9", "abcDEF123456789abcDEF123456789abcDEF1234"])
+    fugas = [
+        (".env sin comillas", ".env", f"DB_PASSWORD={clave}"),
+        (".env con comillas y sin dígitos", "prod.env", 'SESSION_SECRET="correcthorsebatterystaple"'),
+        ("nombre compuesto DB_PASSWORD", "cfg.py", f'DB_PASSWORD = "{clave}"'),
+        ("STRIPE_API_KEY genérica", "cfg.py", f'STRIPE_API_KEY = "{clave}"'),
+        ("clientSecret en camelCase con tipo", "cfg.ts", f'const clientSecret: string = "{clave}";'),
+        ("clave en JSON", "cfg.json", '{"password": "' + clave + '"}'),
+        ("clave en YAML sin comillas", "cfg.yml", f"password: {clave}"),
+        ("URL de base de datos con usuario:clave", "cfg.py", f'URL = "postgres://admin:{clave}@db.interno/app"'),
+        ("AWS secret access key", "cfg.ini", "aws_secret_access_key = " + "wJalrXUtnFEMIK7MDENG" + "bPxRfiCYzzEXAMPLEKEY"),
+        ("JWT de servicio", "cfg.js", f"const k = '{jwt}'"),
+        ("token de GitLab", "cfg.py", 'T = "' + "glpat-" + "a1B2c3D4e5F6g7H8i9J0" + '"'),
+    ]
+    for desc, archivo, contenido in fugas:
+        empuja(f"fuga bloqueada: {desc}", archivo, contenido, False)
+
+    inocuos = [
+        ("token_url no es un secreto", "cfg.py", 'token_url = "https://auth.demo/oauth2/token"'),
+        ("max_tokens / tokenizer", "cfg.py", 'max_tokens = 4096\ntokenizer = "bert-base-uncased-v2"'),
+        ("secretName de Kubernetes", "k8s.yml", "secretName: db-credentials-v2"),
+        ("interpolación de CI en YAML", "ci.yml", "password: ${{ secrets.DB_PASSWORD }}"),
+        (".env.example con relleno", ".env.example", "DB_PASSWORD=changeme123\nAPI_TOKEN="),
+        ("credencial de desarrollo en localhost", "cfg.py", 'URL = "postgres://postgres:postgres@localhost:5432/app"'),
+        ("compose de desarrollo sin dígitos", "compose.yml", "POSTGRES_PASSWORD: postgres"),
+        ("anon key pública de Supabase", "cfg.js", f"const anon = '{jwt_anon}'"),
+        ("credencial falsa en ruta de tests", "tests/test_login.py", f'USER_PASSWORD = "{clave}"'),
+    ]
+    for desc, archivo, contenido in inocuos:
+        empuja(f"sin falso positivo: {desc}", archivo, contenido, True)
+        git(repo, "push", "-q", "-f", "--no-verify", "origin", f"{punto}:main")
+
+    print("— Exención por huella: para JSON y commits ya hechos —")
+    (repo / "cfg.json").write_text('{"password": "' + clave + '"}\n')
+    commit_todo(repo, "json con clave de ejemplo")
+    r = run(["git", "push", "-q", "origin", "main"], repo)
+    salida = r.stdout + r.stderr
+    caso("JSON no admite comentario: bloquea", r, False)
+    cierto("tampoco aquí se imprime el valor", clave not in salida, salida)
+    huella = salida.split("huella ")[1].split()[0] if "huella " in salida else ""
+    cierto("el aviso trae la huella para eximir", len(huella) == 16, salida)
+    (repo / "docs/.stark").mkdir(parents=True, exist_ok=True)
+    (repo / "docs/.stark/no-secretos.txt").write_text(f"# ejemplo de la documentación del API\n{huella}\n")
+    commit_todo(repo, "exención por huella")
+    caso("con la huella en docs/.stark/no-secretos.txt, pasa", run(["git", "push", "-q", "origin", "main"], repo), True)
+
+
+def cadena_y_evidencia(base):
+    print("— Cadena de aprobación: un hijo no sobrevive a que cambie su padre —")
+    repo = nuevo_repo(base, "proyecto-cadena")
+    for nombre in ("requirements", "design", "tasks"):
+        (repo / f"docs/{nombre}.md").write_text(f"# {nombre}: demo\n\n> Estado: PENDIENTE\n\n- [ ] 1. contenido de {nombre}\n")
+    (repo / "app.py").write_text("v1\n")
+    commit_todo(repo, "inicial")
+    caso("sellar design con requirements SIN aprobar se rechaza",
+         sello(repo, "sellar-doc", "docs/design.md", "--por", "Gabriela"), False)
+    caso("sellar requirements", sello(repo, "sellar-doc", "docs/requirements.md", "--por", "Gabriela"), True)
+    caso("sellar design (sobre requirements)", sello(repo, "sellar-doc", "docs/design.md", "--por", "Gabriela"), True)
+    caso("sellar tasks (sobre design y requirements)", sello(repo, "sellar-doc", "docs/tasks.md", "--por", "Gabriela"), True)
+    receipt = next(p for p in (repo / "docs/.stark/receipts").glob("*.json") if "tasks" in p.name)
+    cierto("el receipt de tasks registra a sus dos padres",
+           [d["artifact"] for d in json.loads(receipt.read_text()).get("derived_from", [])] == ["docs/design.md", "docs/requirements.md"])
+    caso("cadena íntegra: tasks verifica", sello(repo, "verificar-doc", "docs/tasks.md"), True)
+    req = repo / "docs/requirements.md"
+    req.write_text(req.read_text() + "\nRequisito nuevo tras la válvula de retorno.\n")
+    caso("requirements cambia y se re-aprueba",
+         sello(repo, "sellar-doc", "docs/requirements.md", "--por", "Gabriela", "--re-sellar"), True)
+    r = sello(repo, "verificar-doc", "docs/design.md")
+    caso("design aprobado sobre el requirements viejo ya NO verifica", r, False)
+    cierto("y el motivo es la cadena, no el contenido", "cadena rota" in r.stdout, r.stdout)
+    caso("tasks tampoco (hereda la rotura)", sello(repo, "verificar-doc", "docs/tasks.md"), False)
+    caso("revisado, design se re-sella sobre el requirements vigente",
+         sello(repo, "sellar-doc", "docs/design.md", "--por", "Gabriela", "--re-sellar"), True)
+    caso("tasks sigue pendiente de revisión contra el requirements nuevo",
+         sello(repo, "verificar-doc", "docs/tasks.md"), False)
+    caso("re-sellado tasks, la cadena completa vuelve a verificar",
+         sello(repo, "sellar-doc", "docs/tasks.md", "--por", "Gabriela", "--re-sellar"), True)
+    caso("verificar-doc tasks pasa", sello(repo, "verificar-doc", "docs/tasks.md"), True)
+
+    print("— Fin de línea: un clon con CRLF verifica igual (checkbox-v2) —")
+    tasks = repo / "docs/tasks.md"
+    lf = tasks.read_bytes()
+    tasks.write_bytes(lf.replace(b"\n", b"\r\n"))
+    caso("el mismo documento con CRLF sigue coincidiendo", sello(repo, "verificar-doc", "docs/tasks.md"), True)
+    tasks.write_bytes(lf)
+    datos = json.loads(receipt.read_text())
+    cierto("los sellos nuevos nacen checkbox-v2", datos["canonicalization"] == "checkbox-v2")
+    datos["canonicalization"] = "checkbox-v1"
+    receipt.write_text(json.dumps(datos))
+    caso("un receipt checkbox-v1 de una versión anterior se sigue verificando",
+         sello(repo, "verificar-doc", "docs/tasks.md"), True)
+    datos["canonicalization"] = "checkbox-v9"
+    receipt.write_text(json.dumps(datos))
+    caso("canonicalización desconocida bloquea", sello(repo, "verificar-doc", "docs/tasks.md"), False)
+
+    print("— sellar-lote --tests: evidencia ejecutada, no declarada —")
+    commit_todo(repo, "specs selladas")
+    caso("suite en rojo: el lote NO se sella",
+         sello(repo, "sellar-lote", "c1", "--por", "Gabriela", "--tests", "exit 3"), False)
+    cierto("y no queda tag", git(repo, "tag", "-l", "stark-lote-c1") == "")
+    caso("suite en verde: se sella", sello(repo, "sellar-lote", "c1", "--por", "Gabriela", "--tests", "test -f app.py"), True)
+    cierto("el tag dice que sello ejecutó la suite",
+           "ejecutado por sello" in git(repo, "tag", "-l", "--format=%(contents)", "stark-lote-c1"))
+    (repo / "app.py").write_text("v2\n")
+    commit_todo(repo, "lote c2")
+    caso("sin --tests se sigue pudiendo sellar", sello(repo, "sellar-lote", "c2", "--por", "Gabriela"), True)
+    cierto("pero el tag lo marca como declarado",
+           "declarado" in git(repo, "tag", "-l", "--format=%(contents)", "stark-lote-c2"))
 
 
 def copia_autonoma(base):
@@ -431,6 +586,16 @@ def copia_autonoma(base):
     caso("la copia vuelve a ser la herramienta",
          run(["cmp", "-s", str(hooks / "stark-sello.py"), "/dev/stdin"], repo, stdin=SELLO_SRC), True)
 
+    print("— El candado se pone al día solo —")
+    (hooks / "stark-sello.py").write_text(SELLO_SRC.replace('VERSION = "', 'VERSION = "0.0.', 1) + "\n# copia vieja\n")
+    caso("cualquier verificar-doc desde el plugin...", sello(repo, "verificar-doc", "docs/doc.md"), True)
+    caso("...repone la copia atrasada sin que nadie lo pida",
+         run(["cmp", "-s", str(hooks / "stark-sello.py"), "/dev/stdin"], repo, stdin=SELLO_SRC), True)
+    (hooks / "stark-sello.py").write_text(SELLO_SRC.replace('VERSION = "', 'VERSION = "99.', 1))
+    caso("una copia MÁS NUEVA que el plugin no se degrada", sello(repo, "verificar-doc", "docs/doc.md"), True)
+    cierto("la copia nueva sigue en su sitio", 'VERSION = "99.' in (hooks / "stark-sello.py").read_text())
+    (hooks / "stark-sello.py").write_text(SELLO_SRC)
+
 
 def untracked_oculto(base):
     print("— Config local no debilita el sello (P2-02) —")
@@ -455,6 +620,8 @@ def main():
         hook_ajeno(base)
         untracked_oculto(base)
         candado_secretos(base)
+        fugas_realistas(base)
+        cadena_y_evidencia(base)
         sha256_repo(base)
     finally:
         shutil.rmtree(base, ignore_errors=True)

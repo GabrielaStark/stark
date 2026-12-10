@@ -62,21 +62,28 @@ Es el sello RDD haciendo su trabajo: el receipt (`docs/.stark/receipts/`) guarda
 2. Si el cambio es legítimo, re-apruébalo con el humano y re-sella: `sello.py sellar-doc <doc> --por "<nombre>" --re-sellar` (desde el plugin, o `python3 .git/hooks/stark-sello.py ...`).
 3. Si nadie sabe de dónde salió el cambio, eso es un hallazgo — investiga antes de re-sellar. No re-selles "para que pase".
 
+### "El gate me bloquea: 'cadena rota'"
+
+El documento coincide con su sello, pero se aprobó **sobre** otro que después se re-aprobó (design sobre requirements; tasks sobre design y requirements). Es la válvula de retorno haciendo su trabajo: lo de abajo pudo quedar desfasado.
+
+1. Revisa el documento contra la versión vigente del que cambió.
+2. Si sigue valiendo tal cual (o tras ajustarlo), re-apruébalo y re-sella con `--re-sellar`. De arriba hacia abajo: primero design, luego tasks.
+
 ### "git me bloquea el push (código sin sellar / working tree sucio)"
 
 El hook pre-push revisa cada commit empujado y solo deja pasar código sellado (los pushes que solo tocan documentación pasan libres — aunque el candado de secretos sí los revisa, ver la entrada siguiente — y el candado se activa con el primer sello).
 
-- Si empujas un lote validado: deja el tree limpio (commitea o descarta todo), `sello.py sellar-lote <id> --por "<nombre>"` (`<feature>-<n>` en mantenimiento; lo corre `/stark:build`, o tú con `python3 .git/hooks/stark-sello.py`), y empuja rama y tag juntos: `git push <remoto> <rama> refs/tags/stark-lote-<id>`.
+- Si empujas un lote validado: deja el tree limpio (commitea o descarta todo), `sello.py sellar-lote <id> --por "<nombre>"` (`<feature>-<n>` en mantenimiento; lo corre `/stark:build`, o tú con `python3 .git/hooks/stark-sello.py`), y empuja con `git push` — el tag viaja solo (`push.followTags`, lo activa `instalar-hook`); si lo desactivaste: `git push <remoto> <rama> refs/tags/stark-lote-<id>`.
 - Si el bloqueo te sorprende, esa sorpresa es el punto: algo cambió después de la validación. Revalida con el humano antes de entregar.
 - `git push --no-verify` salta el candado — úsalo solo sabiendo que rompes la cadena de evidencia.
 
 ### "git me bloquea el push: 'posibles CREDENCIALES'"
 
-Es el candado de secretos del mismo hook: escanea cada commit empujado — docs incluidos, ahí la exención de documentación no aplica — con patrones de alta precisión (llaves cloud, tokens, private keys, credencial literal asignada).
+Es el candado de secretos del mismo hook: escanea cada commit empujado — docs incluidos, ahí la exención de documentación no aplica — buscando tokens con formato de proveedor, private keys, credenciales asignadas (también con nombre compuesto como `DB_PASSWORD` o dentro de un JSON), claves en `.env` y archivos de configuración, URLs con usuario:clave y JWT. El aviso no muestra el valor: te da commit, archivo, línea y una huella.
 
 1. Si es una credencial real: NO basta borrarla del archivo — git no olvida. Sácala del historial (reescribe los commits aún no empujados) y **rótala**: un secreto que tocó un commit se invalida y se genera uno nuevo, que vive en una variable de entorno.
-2. Si es un falso positivo (fixture de test, ejemplo en docs): añade `stark:no-secreto` como comentario en esa línea y vuelve a empujar.
-3. El candado corre siempre, haya sellos o no, y prioriza precisión sobre exhaustividad: para una auditoría profunda del historial usa una herramienta dedicada (p. ej. gitleaks).
+2. Si es un falso positivo (ejemplo en docs, clave de desarrollo): añade `stark:no-secreto` como comentario en esa línea, o — si el archivo no admite comentarios o el commit ya está hecho — añade la huella del aviso a `docs/.stark/no-secretos.txt` (una por línea) y vuelve a empujar. Esa decisión es tuya: el agente no exime.
+3. El candado corre siempre, haya sellos o no, se salta las rutas de tests en sus heurísticas y prioriza precisión sobre exhaustividad: para una auditoría profunda del historial usa una herramienta dedicada (p. ej. gitleaks).
 
 ### "Ya tenía un hook pre-push propio y stark no quiere instalarse"
 

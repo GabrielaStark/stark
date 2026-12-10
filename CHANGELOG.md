@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.0 — más robusto, igual de fácil
+
+Nada cambia en cómo se usa stark: mismos comandos, mismos gates. Cambia lo que el sello y el candado garantizan (`sello.py` 0.4.0).
+
+- **Candado de secretos que sí detecta.** Además de tokens con formato de proveedor (se suman GitLab, npm, SendGrid, webhooks de Slack y Stripe, Google OAuth, Supabase, AWS secret key), ahora ve credenciales con nombre compuesto (`DB_PASSWORD`, `clientSecret`, `STRIPE_API_KEY`), claves en JSON, `.env` y archivos de configuración sin comillas, URLs con usuario:clave y JWT. Las heurísticas nuevas se saltan rutas de tests y valores de relleno.
+- **El aviso ya no imprime el secreto.** Da commit, archivo, línea y una huella; el valor no llega a terminales, logs ni transcripciones de agentes.
+- **Exención por huella.** `docs/.stark/no-secretos.txt` exime falsos positivos donde el marcador `stark:no-secreto` no cabe (JSON, commits ya hechos). Eximir es decisión humana: `/stark:build` se lo prohíbe al agente.
+- **Receipts encadenados.** design se aprueba sobre requirements y tasks sobre ambos (`derived_from`). Re-aprobar un documento invalida a los que se aprobaron sobre él hasta revisarlos; sellar un hijo con el padre sin aprobar se rechaza. Los receipts anteriores siguen válidos.
+- **Tests ejecutados, no declarados.** `sellar-lote --tests "<cmd>"` corre la suite sobre el commit a sellar y solo sella en verde; el tag distingue "ejecutado por sello" de "declarado".
+- **El tag viaja solo.** `instalar-hook` activa `push.followTags`: basta `git push`.
+- **El candado se pone al día solo.** Cada sellado o verificación desde el plugin actualiza la copia `stark-sello.py` de ese repo si quedó atrás (nunca la degrada ni toca hooks ajenos).
+- **Sellos que sobreviven a Windows.** Canonicalización `checkbox-v2`: el fin de línea (CRLF/LF) no cuenta. Los receipts `checkbox-v1` se verifican como antes.
+- **Más archivos son documentación.** `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md` y `CODE_OF_CONDUCT.md` pasan sin sello de lote.
+- **Seguridad en el diseño, no solo en build.** Los skills de design exigen marcar campos sensibles, declarar la regla de acceso de cada endpoint (rol y propiedad del recurso) y un test negativo por regla; build y review suman acceso a recursos ajenos, XSS y CSRF; el Walking Skeleton nace con `.env` ignorado; `/stark:init` avisa que `docs/inputs/` se commitea.
+- **Suite:** de 80+ a 140+ escenarios, incluidas las fugas que la versión anterior dejaba pasar.
+
 ## 2.0.0 — stark como plugin de Claude Code
 
 **Cambio de fondo:** la herramienta deja de clonarse o copiarse al disco de cada proyecto. Se instala una vez por máquina como plugin y Claude Code la actualiza.

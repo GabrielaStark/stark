@@ -153,11 +153,13 @@ Un humano (cliente técnico, revisor, tú misma) debe poder leer, entender y apr
 - Cada FK declara su política de cascade (ON DELETE CASCADE/RESTRICT/SET NULL).
 - Índices se justifican (un comentario al lado del índice diciendo POR QUÉ existe).
 - Constraints de negocio se codifican en el schema cuando es posible (CHECK, UNIQUE partial, etc.), no se dejan para la lógica de aplicación.
+- Los campos sensibles (personales, financieros, salud, credenciales) se marcan como tales y declaran su protección: hash dedicado para contraseñas, cifrado o enmascarado donde aplique, y nunca en logs.
 
 ### Interface Contracts
 - Errores **tipados como enum** (`"USER_NOT_FOUND"`, `"FIELD_REQUIRED"`), NUNCA strings libres ni "el sistema devuelve un error de validación".
 - Cada endpoint/función declara TODOS los códigos de respuesta posibles.
 - Tipos son específicos (`uuid`, `ISO8601`, `integer >= 0`), no genéricos (`string`, `number`).
+- Cada endpoint declara quién puede llamarlo: sin sesión, o qué rol — y, si opera sobre un recurso con dueño, la regla de propiedad ("solo el dueño o ADMIN"). "Autenticado" a secas no basta.
 
 ### ADRs
 - Formato obligatorio: Decisión / Contexto / Consecuencias (+) y (-).
@@ -255,11 +257,13 @@ Antes de declarar `design.md` terminado, ejecutar mentalmente cada chequeo. Si C
 - [ ] Cada entidad con campos, tipos, constraints.
 - [ ] Cada FK con política de cascade declarada.
 - [ ] Cada índice tiene justificación.
+- [ ] Los campos sensibles están marcados y declaran su protección.
 
 ### Interface Contracts
 - [ ] Todas las APIs externas/internas con firma completa.
 - [ ] Errores tipados como enum, nunca strings libres ni descripciones.
 - [ ] Todos los códigos de respuesta posibles declarados.
+- [ ] Cada endpoint declara acceso (sin sesión / rol) y, si el recurso tiene dueño, la regla de propiedad.
 
 ### ADRs
 - [ ] Cada ADR tiene los 4 campos (Decisión, Contexto, Consecuencias + y -).
@@ -278,6 +282,7 @@ Antes de declarar `design.md` terminado, ejecutar mentalmente cada chequeo. Si C
 ### Testing Strategy
 - [ ] Cada criterio EARS del requirements.md es testeable.
 - [ ] Niveles de testing claros (unit/integration/E2E).
+- [ ] Cada regla de acceso tiene al menos un test negativo (sin sesión, rol equivocado, recurso ajeno).
 
 ### Traceability
 - [ ] Existe la tabla de trazabilidad.

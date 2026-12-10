@@ -253,9 +253,10 @@ Un humano debe poder leer, entender y aprobar el design completo en 20-30 minuto
 - Compatibilidad hacia atrás obligatoria: las columnas nuevas con NOT NULL deben tener DEFAULT, salvo justificación explícita.
 - Cada FK declara política de cascade.
 - Cada índice se justifica.
+- Los campos sensibles nuevos se marcan y declaran su protección, siguiendo la del sistema existente.
 
 ### Interface Contracts Delta
-- Endpoints nuevos: contrato completo (request, response, errores tipados).
+- Endpoints nuevos: contrato completo (request, response, errores tipados) y quién puede llamarlos — rol y, si el recurso tiene dueño, regla de propiedad, reutilizando el mecanismo de autorización existente.
 - Endpoints extendidos: indicar QUÉ se agrega Y QUÉ se mantiene (invariante explícita en design).
 - Errores tipados como enum, integrados con el catálogo de errores existente del sistema.
 
@@ -395,6 +396,7 @@ graph TB
 - [ ] Cada invariante sin test existente tiene declarado el test nuevo de blindaje.
 - [ ] Tabla de Traceability tiene DOS secciones: criterios del delta + invariantes preservadas.
 - [ ] Cada criterio EARS del requirements del delta aparece en Traceability con componente y test.
+- [ ] Cada endpoint nuevo declara su regla de acceso y tiene al menos un test negativo (sin sesión, rol equivocado, recurso ajeno).
 - [ ] Cada invariante del requirements aparece en Traceability con componente existente y test de regresión.
 
 ### Reglas absolutas

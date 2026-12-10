@@ -7,53 +7,66 @@ Los sellos visibles en Markdown son cortesía de lectura; la autoridad es esto:
   aprobado, en docs/.stark/receipts/. La identidad es la ruta canónica
   relativa al repo (symlinks y rutas fuera del repo se rechazan; el nombre
   del receipt lleva digest de la ruta para que no haya colisiones). El hash
-  usa canonicalización `checkbox-v1`: el ESTADO de los checkboxes
-  (`[ ]`/`[x]`) no cuenta — marcar tareas no invalida el sello; cualquier
-  otro cambio, sí.
+  usa canonicalización `checkbox-v2`: ni el ESTADO de los checkboxes
+  (`[ ]`/`[x]`) ni el fin de línea (CRLF/LF) cuentan — marcar tareas o
+  clonar en Windows no invalida el sello; cualquier otro cambio, sí. Los
+  receipts `checkbox-v1` de versiones anteriores se siguen verificando igual.
+- Cadena de aprobación: design.md se aprueba SOBRE requirements.md, y
+  tasks.md sobre design.md y requirements.md (mismo directorio). El receipt
+  guarda el hash aprobado de cada padre (`derived_from`); si un padre se
+  re-aprueba después, el hijo deja de verificar hasta que se revise y se
+  re-selle. Sellar un hijo con el padre sin aprobar se rechaza.
 - Firma de origen: el PRIMER sello del repo deja docs/.stark/STARK.md — una
   nota de atribución de una sola vez (qué herramienta elaboró el proyecto)
   para quien lo mantenga. Si el dueño del proyecto la elimina, no se regenera.
 - Sello de lote: annotated tag `stark-lote-<id>` sobre el commit validado.
   <id> es libre ([A-Za-z0-9._-]); en mantenimiento usa `<feature>-<n>` para
-  que los lotes de features distintas no colisionen.
+  que los lotes de features distintas no colisionen. Con `--tests "<cmd>"`
+  sello EJECUTA la suite y solo sella si termina en 0 — el tag dice si los
+  tests los corrió sello o solo los declaró quien aprueba.
 - verificar-push (hook): valida POR COMMIT lo que entra al remoto objetivo.
   Cada commit empujado que toque código debe estar cubierto por un tag de
   lote (ser el commit sellado o ancestro de uno sellado dentro del push);
-  el tag que cubre debe viajar en el mismo push o existir ya en el remoto;
-  borrar o mover tags stark-lote-* se rechaza; los commits que solo tocan
-  documentación (docs/, README, LICENSE, CONSTITUTION, .gitignore) pasan.
+  el tag que cubre debe viajar en el mismo push o existir ya en el remoto
+  (`instalar-hook` activa push.followTags: viaja solo); borrar o mover tags
+  stark-lote-* se rechaza; los commits que solo tocan documentación (docs/,
+  README, CHANGELOG, LICENSE, CONSTITUTION, .gitignore…) pasan.
   El candado se activa con el primer sello (tag local O receipts
   commiteados — un clon con receipts ya nace con el candado puesto).
 - Candado de secretos (mismo hook, Principio 2): cada commit empujado se
-  escanea contra patrones de ALTA precisión (llaves cloud, tokens, private
-  keys, credencial literal asignada). Corre SIEMPRE — con o sin sellos — y
-  también sobre docs/: ahí la exención RDD no aplica, una credencial pegada
-  en un requirements es una fuga igual. Falso positivo: marca la línea con
-  `stark:no-secreto`. Límite: el diff propio de un merge no se escanea;
-  para auditoría profunda de historial usa una herramienta dedicada
+  escanea — tokens con formato de proveedor, private keys, credenciales
+  asignadas (también con nombre compuesto: DB_PASSWORD, clientSecret,
+  "apiKey" en JSON), claves en .env y archivos de configuración, URLs con
+  usuario:clave y JWT. Corre SIEMPRE — con o sin sellos — y también sobre
+  docs/. El aviso NUNCA imprime el valor: da archivo, línea y una huella.
+  Falso positivo (decisión humana): marca la línea con `stark:no-secreto`
+  o añade su huella a docs/.stark/no-secretos.txt. Límites: el diff propio
+  de un merge no se escanea y las heurísticas nuevas se saltan rutas de
+  tests; para auditoría profunda de historial usa una herramienta dedicada
   (p. ej. gitleaks).
 
-Límites (dichos de frente): el sello REGISTRA identidad y la declaración
-`Tests: PASS` — no los firma criptográficamente ni ejecuta la suite; eso lo
-garantiza el gate humano. El hook es por clon y `--no-verify` lo salta: es
-un candado contra el descuido y la deriva, no contra la mala fe. La
-garantía definitiva contra manipulación requiere además reglas server-side
-(tags protegidos, CI obligatorio). La exención de docs/ es política
-deliberada (specs y prototipo); si tu docs/ contiene código de producción,
-ajusta NO_CODIGO/solo_docs a tu proyecto.
+Límites (dichos de frente): el sello REGISTRA identidad — no la firma
+criptográficamente; sin `--tests`, `Tests: PASS` es una declaración. El
+hook es por clon y `--no-verify` lo salta: es un candado contra el descuido
+y la deriva, no contra la mala fe. La garantía definitiva contra
+manipulación requiere además reglas server-side (tags protegidos, CI
+obligatorio). La exención de docs/ es política deliberada (specs y
+prototipo); si tu docs/ contiene código de producción, ajusta
+NO_CODIGO/solo_docs a tu proyecto.
 
 Dónde vive: en el plugin stark (scripts/sello.py, ruta ${CLAUDE_PLUGIN_ROOT} en
 los comandos). `instalar-hook` deja además una COPIA autónoma junto al hook
 pre-push (stark-sello.py, por defecto en .git/hooks/): esa copia es la que git
 ejecuta, así el candado no depende de tener el plugin instalado ni de dónde
-esté. Un hook de stark de otra versión (incluida la v1, que llamaba a
-.claude/scripts/sello.py) se actualiza al reinstalar; uno editado a mano o
-ajeno no se pisa.
+esté. La copia se mantiene sola: cada sellar/verificar corrido desde el plugin
+la pone al día si quedó atrás. Un hook de stark de otra versión (incluida la
+v1, que llamaba a .claude/scripts/sello.py) se actualiza al reinstalar; uno
+editado a mano o ajeno no se pisa.
 
 Uso:
   python3 sello.py sellar-doc <artefacto.md> --por "Nombre" [--re-sellar]
   python3 sello.py verificar-doc <artefacto.md>
-  python3 sello.py sellar-lote <id> --por "Nombre" [--invariantes]
+  python3 sello.py sellar-lote <id> --por "Nombre" [--tests "<cmd>"] [--invariantes]
   python3 sello.py verificar-push [--remoto <nombre>] [--url <url>]
   python3 sello.py instalar-hook
 
@@ -61,6 +74,7 @@ Códigos de salida: 0 = OK, 1 = bloqueado/inválido, 2 = error de uso.
 """
 
 import argparse
+import base64
 import datetime
 import hashlib
 import json
@@ -70,13 +84,20 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 SCHEMA = 2
-CANONICALIZACION = "checkbox-v1"
+CANONICALIZACION = "checkbox-v2"
+CANONICALIZACIONES = ("checkbox-v1", "checkbox-v2")
 RECEIPTS_DIR = "docs/.stark/receipts"
 RUTA_FIRMA = "docs/.stark/STARK.md"
+RUTA_EXENTOS = "docs/.stark/no-secretos.txt"
 PREFIJO_TAG = "stark-lote-"
-NO_CODIGO = {"CONSTITUTION.md", "README.md", "LICENSE", "LICENSE.stark", ".gitignore"}
+NO_CODIGO = {
+    "CONSTITUTION.md", "README.md", "LICENSE", "LICENSE.stark", ".gitignore",
+    "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md",
+}
+# Cada artefacto se aprueba SOBRE sus padres (mismo directorio).
+CADENA = {"design.md": ("requirements.md",), "tasks.md": ("design.md", "requirements.md")}
 CHECKBOX_RE = re.compile(rb"^(\s*[-*] )\[[xX]\]", re.M)
 ID_LOTE_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 MARCADOR_NO_SECRETO = "stark:no-secreto"
@@ -85,14 +106,63 @@ MARCADOR_NO_SECRETO = "stark:no-secreto"
 PATRONES_SECRETO = [
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY"), "bloque PRIVATE KEY"),
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "AWS access key"),
+    (re.compile(r"(?i)aws_?secret_?access_?key[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])"), "AWS secret access key"),
     (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})\b"), "token de GitHub"),
+    (re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}"), "token de GitLab"),
     (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{20,}\b"), "token de Slack"),
+    (re.compile(r"hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{20,}"), "webhook de Slack"),
     (re.compile(r"\b[sr]k_live_[A-Za-z0-9]{20,}\b"), "clave live de Stripe"),
+    (re.compile(r"\bwhsec_[A-Za-z0-9]{24,}\b"), "secreto de webhook de Stripe"),
     (re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"), "API key de Google"),
+    (re.compile(r"\bGOCSPX-[A-Za-z0-9_-]{20,}"), "client secret de Google OAuth"),
     (re.compile(r"\bsk-(?:proj|ant)-[A-Za-z0-9_-]{20,}\b"), "API key (OpenAI/Anthropic)"),
+    (re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"), "token de npm"),
+    (re.compile(r"\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b"), "API key de SendGrid"),
+    (re.compile(r"\bsb_secret_[A-Za-z0-9_-]{20,}"), "secret key de Supabase"),
     # (?![$<{]) exime placeholders: "${VAR}", "<tu-password>", "{{tpl}}".
     (re.compile(r"(?i)\b(?:pass(?:word|wd)?|contrase[nñ]a|secret|api[_-]?key|token|clave)\b\s*[:=]\s*[\"'](?![$<{])[^\"'\s]{8,}[\"']"), "credencial literal asignada"),
 ]
+# Heurísticas (credencial_en_linea): lo que los patrones de arriba no ven —
+# nombres compuestos (DB_PASSWORD, clientSecret, "apiKey": en JSON), claves sin
+# comillas en .env/YAML, URLs con usuario:clave y JWT. Se saltan rutas de tests
+# (casi siempre credenciales falsas) y líneas kilométricas (bundles).
+PALABRAS_CRED = {
+    "password", "passwd", "pass", "pwd", "contrasena", "contraseña", "secret", "secreto", "token",
+    "apikey", "privatekey", "credential", "credentials", "credencial", "credenciales",
+}
+# Último segmento del nombre que delata que NO guarda el secreto, sino algo sobre él.
+SUFIJOS_NO_CRED = {
+    "file", "path", "dir", "name", "field", "type", "url", "uri", "endpoint", "header", "env", "id", "ref",
+    "length", "len", "min", "max", "ttl", "timeout", "expiry", "expires", "prefix", "regex", "pattern",
+    "label", "hint", "placeholder", "policy", "format", "algorithm", "version", "hash", "digest", "count",
+    "limit", "enabled", "required",
+}
+CLAVES_OBVIAS = {
+    "password", "passwd", "secret", "postgres", "mysql", "mariadb", "mongodb", "redis", "rabbitmq", "root",
+    "admin", "guest", "testing", "username", "usuario", "contraseña", "contrasena", "123456", "12345678",
+}
+RELLENOS = (
+    "changeme", "example", "ejemplo", "placeholder", "your", "tu-", "tu_", "xxxx", "dummy", "sample", "replace",
+    "secret", "password",
+)
+HOSTS_LOCALES = {"localhost", "127.0.0.1", "0.0.0.0", "::1", "host.docker.internal"}
+SUFIJOS_HOST_EJEMPLO = ("example.com", "example.org", "example.net", ".example", ".test", ".localhost", ".local")
+EXT_CONFIG = (".yml", ".yaml", ".properties", ".ini", ".cfg", ".conf", ".toml", ".tfvars")
+ASIGNA_COMILLAS_RE = re.compile(
+    r"""(?P<n>[^\W\d][\w.\-]*)["']?(?:\s*:\s*[A-Za-z_][\w\[\]., |]{0,40}?)?\s*(?::=|=>|[:=])\s*(?P<q>["'])(?P<v>[^"'\s]{8,})(?P=q)"""
+)
+ASIGNA_CONFIG_RE = re.compile(
+    r"""^\s*(?:export\s+|-\s+)?["']?(?P<n>[^\W\d][\w.\-]*)["']?\s*[:=]\s*["']?(?P<v>[^\s"'#]{8,})["']?\s*(?:#.*)?$"""
+)
+URL_CRED_RE = re.compile(
+    r"""\b[a-z][a-z0-9+.\-]{1,20}://(?P<u>[^\s:/@"'<>{}$]+):(?P<p>[^\s@/"'<>{}$,:]{6,})@(?P<h>[^\s/:"'@?#]+)"""
+)
+JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]{16,}")
+RUTA_TEST_RE = re.compile(
+    r"(?i)(?:^|/)(?:tests?|__tests__|specs?|fixtures|__mocks__|mocks|e2e|cypress|testdata)/"
+    r"|(?:^|/)(?:test_[^/]*|[^/]*_test|[^/]*\.(?:test|spec)|conftest)\.[A-Za-z0-9]+$"
+)
+HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
 MARCADOR_HOOK = "stark (RDD)"
 NOMBRE_COPIA = "stark-sello.py"  # copia autónoma de esta herramienta, junto al hook
 FIRMA = """\
@@ -177,14 +247,18 @@ def ruta_canonica(artefacto: str) -> "tuple[str, Path]":
     return rel.as_posix(), absoluta
 
 
-def contenido_canonico(absoluta: Path) -> bytes:
-    # checkbox-v1: el ESTADO de los checkboxes no forma parte del contenido
-    # aprobado — marcar [x] al cerrar tareas no invalida el sello.
-    return CHECKBOX_RE.sub(rb"\1[ ]", absoluta.read_bytes())
+def contenido_canonico(absoluta: Path, metodo: str = CANONICALIZACION) -> bytes:
+    # El ESTADO de los checkboxes no forma parte del contenido aprobado —
+    # marcar [x] al cerrar tareas no invalida el sello. checkbox-v2 ignora
+    # además el fin de línea: un clon con CRLF (Windows, autocrlf) verifica igual.
+    crudo = absoluta.read_bytes()
+    if metodo != "checkbox-v1":
+        crudo = crudo.replace(b"\r\n", b"\n")
+    return CHECKBOX_RE.sub(rb"\1[ ]", crudo)
 
 
-def hash_canonico(absoluta: Path) -> str:
-    return "sha256:" + hashlib.sha256(contenido_canonico(absoluta)).hexdigest()
+def hash_canonico(absoluta: Path, metodo: str = CANONICALIZACION) -> str:
+    return "sha256:" + hashlib.sha256(contenido_canonico(absoluta, metodo)).hexdigest()
 
 
 def ruta_receipt(rel: str, raiz: Path) -> Path:
@@ -198,6 +272,79 @@ def escribe_atomico(destino: Path, texto: str) -> None:
     tmp = destino.with_name(destino.name + ".tmp")
     tmp.write_text(texto, encoding="utf-8")
     os.replace(tmp, destino)
+
+
+def lee_receipt(rel: str, raiz: Path) -> "tuple[dict | None, str | None]":
+    """(receipt, None) si el receipt de `rel` existe y está bien formado; (None, motivo) si no."""
+    destino = ruta_receipt(rel, raiz)
+    nombre = destino.relative_to(raiz)
+    if not destino.is_file():
+        return None, f"{rel} no tiene receipt ({nombre}). El documento no está aprobado."
+    try:
+        receipt = json.loads(destino.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return None, f"receipt corrupto (JSON inválido): {nombre}"
+    if not isinstance(receipt, dict):
+        return None, f"receipt malformado (no es un objeto JSON): {nombre}"
+    if receipt.get("schema") != SCHEMA:
+        return None, f"receipt con schema desconocido ({receipt.get('schema')!r}, esperado {SCHEMA}): re-aprueba y re-sella."
+    if receipt.get("artifact") != rel:
+        return None, (
+            f"el receipt es de OTRO artefacto ({receipt.get('artifact')!r}, no {rel!r}): "
+            "un receipt no es transferible entre rutas."
+        )
+    por = receipt.get("approved_by")
+    if not isinstance(por, str) or not por or "[" in por or "YYYY" in por or por.lower() == "nombre":
+        return None, f"receipt con aprobador inválido: {por!r}"
+    fecha = receipt.get("approved_at")
+    if not isinstance(fecha, str) or not valida_fecha(fecha):
+        return None, f"receipt con fecha inválida (debe ser una fecha real YYYY-MM-DD): {fecha!r}"
+    if receipt.get("canonicalization", "checkbox-v1") not in CANONICALIZACIONES:
+        return None, f"receipt con canonicalización desconocida ({receipt.get('canonicalization')!r}): actualiza stark."
+    padres = receipt.get("derived_from", [])
+    if not isinstance(padres, list) or any(
+        not isinstance(p, dict) or not isinstance(p.get("artifact"), str) or not isinstance(p.get("artifact_hash"), str)
+        or p["artifact"].startswith("/") or ".." in p["artifact"].split("/")
+        for p in padres
+    ):
+        return None, f"receipt malformado (derived_from inválido): {nombre}"
+    return receipt, None
+
+
+def motivo_invalido(rel: str, raiz: Path, visitados: tuple = ()) -> "str | None":
+    """None si `rel` coincide con su receipt y toda su cadena de padres sigue vigente; si no, el motivo."""
+    absoluta = raiz / rel
+    if not absoluta.is_file():
+        return f"no existe el artefacto {rel}"
+    receipt, motivo = lee_receipt(rel, raiz)
+    if motivo:
+        return motivo
+    actual = hash_canonico(absoluta, receipt.get("canonicalization", "checkbox-v1"))
+    if receipt.get("artifact_hash") != actual:
+        return (
+            f"{rel} CAMBIÓ después de aprobarse.\n"
+            f"   aprobado: {receipt.get('artifact_hash')}\n"
+            f"   actual:   {actual}\n"
+            "   (Ni el estado de los checkboxes [ ]/[x] ni el fin de línea cuentan.)\n"
+            "   La versión aprobada ya no es la versión presente: re-aprueba y re-sella antes de avanzar."
+        )
+    for padre in receipt.get("derived_from", []):
+        p_rel = padre["artifact"]
+        if p_rel in visitados:
+            continue
+        p_receipt, p_motivo = lee_receipt(p_rel, raiz)
+        if p_motivo:
+            return f"cadena rota: {rel} se aprobó sobre {p_rel}, que ya no tiene una aprobación válida.\n   {p_motivo}"
+        if p_receipt.get("artifact_hash") != padre["artifact_hash"]:
+            return (
+                f"cadena rota: {rel} se aprobó sobre una versión de {p_rel} que ya no es la vigente "
+                f"({p_rel} se re-aprobó después).\n"
+                f"   Revisa {rel} contra el {p_rel} actual y, con nueva aprobación humana, re-séllalo (--re-sellar)."
+            )
+        p_motivo = motivo_invalido(p_rel, raiz, visitados + (rel,))
+        if p_motivo:
+            return p_motivo if p_motivo.startswith("cadena rota") else f"cadena rota en {p_rel}: {p_motivo}"
+    return None
 
 
 def sellar_doc(artefacto: str, por: str, re_sellar: bool = False) -> None:
@@ -222,9 +369,24 @@ def sellar_doc(artefacto: str, por: str, re_sellar: bool = False) -> None:
             f"{rel} ya tiene receipt (aprobado por {quien}). Re-sellar PISA esa aprobación:\n"
             "   hazlo solo tras una NUEVA aprobación humana explícita, con --re-sellar."
         )
+    # Cadena: no se aprueba un hijo sobre un padre sin aprobar o cambiado.
+    derivado = []
+    for nombre in CADENA.get(Path(rel).name, ()):
+        p_rel = (Path(rel).parent / nombre).as_posix()
+        if not (raiz / p_rel).is_file():
+            continue
+        motivo = motivo_invalido(p_rel, raiz)
+        if motivo:
+            fallo(
+                f"{rel} se aprueba SOBRE {p_rel}, y ese no tiene una aprobación vigente:\n   {motivo}\n"
+                f"   Aprueba y sella primero {p_rel}."
+            )
+        derivado.append({"artifact": p_rel, "artifact_hash": lee_receipt(p_rel, raiz)[0]["artifact_hash"]})
     hoy = datetime.date.today().isoformat()
     sello = f"> Aprobado por {por} — {hoy}"
-    lineas = absoluta.read_text(encoding="utf-8").splitlines()
+    crudo = absoluta.read_bytes()
+    salto = "\r\n" if b"\r\n" in crudo else "\n"  # se respeta el fin de línea del archivo
+    lineas = crudo.decode("utf-8").splitlines()
     reemplazada = False
     for i, linea in enumerate(lineas):
         if linea.startswith("> Estado: PENDIENTE") or linea.startswith("> Aprobado por "):
@@ -238,7 +400,7 @@ def sellar_doc(artefacto: str, por: str, re_sellar: bool = False) -> None:
                 break
         else:
             fallo(f"{rel} no tiene título H1 donde estampar el sello")
-    absoluta.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    absoluta.write_bytes((salto.join(lineas) + salto).encode("utf-8"))
 
     receipt = {
         "schema": SCHEMA,
@@ -249,9 +411,13 @@ def sellar_doc(artefacto: str, por: str, re_sellar: bool = False) -> None:
         "approved_by": por,
         "approved_at": hoy,
     }
+    if derivado:
+        receipt["derived_from"] = derivado
     primera_vez = not (raiz / RECEIPTS_DIR).is_dir()
     escribe_atomico(destino, json.dumps(receipt, ensure_ascii=False, indent=2) + "\n")
     ok(f"{rel} sellado por {por} ({hoy}). Receipt: {destino.relative_to(raiz)}")
+    if derivado:
+        print("   Aprobado sobre: " + ", ".join(d["artifact"] for d in derivado) + " (si alguno se re-aprueba, este se revisa).")
     # La firma va atada al NACIMIENTO de docs/.stark/, no a la ausencia del
     # archivo: una sola vez por repo. Borrarla es decisión del dueño — no vuelve.
     firma = raiz / RUTA_FIRMA
@@ -265,38 +431,13 @@ def verificar_doc(artefacto: str) -> None:
     if not absoluta.is_file():
         fallo(f"no existe el artefacto {artefacto}")
     raiz = raiz_repo()
-    destino = ruta_receipt(rel, raiz)
-    if not destino.is_file():
-        fallo(f"{rel} no tiene receipt ({destino.relative_to(raiz)}). El documento no está aprobado.")
-    try:
-        receipt = json.loads(destino.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        fallo(f"receipt corrupto (JSON inválido): {destino.relative_to(raiz)}")
-    if not isinstance(receipt, dict):
-        fallo(f"receipt malformado (no es un objeto JSON): {destino.relative_to(raiz)}")
-    if receipt.get("schema") != SCHEMA:
-        fallo(f"receipt con schema desconocido ({receipt.get('schema')!r}, esperado {SCHEMA}): re-aprueba y re-sella.")
-    if receipt.get("artifact") != rel:
-        fallo(
-            f"el receipt es de OTRO artefacto ({receipt.get('artifact')!r}, no {rel!r}): "
-            "un receipt no es transferible entre rutas."
-        )
-    por = receipt.get("approved_by")
-    if not isinstance(por, str) or not por or "[" in por or "YYYY" in por or por.lower() == "nombre":
-        fallo(f"receipt con aprobador inválido: {por!r}")
-    fecha = receipt.get("approved_at")
-    if not isinstance(fecha, str) or not valida_fecha(fecha):
-        fallo(f"receipt con fecha inválida (debe ser una fecha real YYYY-MM-DD): {fecha!r}")
-    actual = hash_canonico(absoluta)
-    if receipt.get("artifact_hash") != actual:
-        fallo(
-            f"{rel} CAMBIÓ después de aprobarse.\n"
-            f"   aprobado: {receipt.get('artifact_hash')}\n"
-            f"   actual:   {actual}\n"
-            "   (El estado de los checkboxes [ ]/[x] NO cuenta: marcar tareas no invalida el sello.)\n"
-            "   La versión aprobada ya no es la versión presente: re-aprueba y re-sella antes de avanzar."
-        )
-    ok(f"{rel} coincide con lo aprobado por {por} el {fecha}.")
+    motivo = motivo_invalido(rel, raiz)
+    if motivo:
+        fallo(motivo)
+    receipt = lee_receipt(rel, raiz)[0]
+    padres = [p["artifact"] for p in receipt.get("derived_from", [])]
+    cadena = f" Cadena vigente: {', '.join(padres)}." if padres else ""
+    ok(f"{rel} coincide con lo aprobado por {receipt['approved_by']} el {receipt['approved_at']}.{cadena}")
 
 
 def exige_tree_limpio() -> None:
@@ -309,7 +450,7 @@ def exige_tree_limpio() -> None:
         )
 
 
-def sellar_lote(lote_id: str, por: str, invariantes: bool) -> None:
+def sellar_lote(lote_id: str, por: str, invariantes: bool, tests: "str | None" = None) -> None:
     por = valida_nombre(por)
     if not ID_LOTE_RE.match(lote_id):
         fallo(f"id de lote inválido: {lote_id!r} (usa [A-Za-z0-9._-]; en mantenimiento: <feature>-<n>).")
@@ -317,15 +458,29 @@ def sellar_lote(lote_id: str, por: str, invariantes: bool) -> None:
     tag = f"{PREFIJO_TAG}{lote_id}"
     if git("tag", "-l", tag).strip():
         fallo(f"el tag {tag} ya existe. Un lote se sella una sola vez (¿features distintas? usa <feature>-<n>).")
+    if tests:
+        # Evidencia en vez de declaración: la suite corre sobre el commit exacto
+        # que se va a sellar (el tree ya está limpio) y un rojo no se sella.
+        print(f"   Ejecutando la suite sobre el commit a sellar: {tests}", flush=True)
+        rc = subprocess.run(tests, shell=True, cwd=raiz_repo()).returncode
+        if rc != 0:
+            fallo(f"la suite terminó en rojo (exit {rc}): `{tests}`. Un lote con tests fallando no se sella.")
+        evidencia = f"Tests: PASS (ejecutado por sello: `{' '.join(tests.split())}` → exit 0)"
+    else:
+        evidencia = "Tests: PASS (declarado por quien aprueba; sello no ejecutó la suite)"
     hoy = datetime.date.today().isoformat()
-    msg = "Tests: PASS\n"
+    msg = evidencia + "\n"
     if invariantes:
         msg += "Invariantes: PASS\n"
     msg += f"Aprobado por: {por}\nFecha: {hoy}\nSello: v{VERSION}"
     git("tag", "-a", tag, "-m", msg)
     head = git("rev-parse", "HEAD").strip()
     ok(f"lote {lote_id} sellado: tag {tag} → commit {head} (por {por}, {hoy}).")
-    print(f"   Empuja rama y tag JUNTOS (el hook lo exige): git push <remoto> <rama> refs/tags/{tag}")
+    print("   " + evidencia)
+    print(
+        "   Empuja con `git push`: el tag viaja con su rama (push.followTags, lo activa instalar-hook).\n"
+        f"   Sin esa opción: git push <remoto> <rama> refs/tags/{tag}"
+    )
 
 
 def tag_valido_en(sha: str) -> "str | None":
@@ -399,10 +554,71 @@ def candado_activo(raiz: Path) -> bool:
     return receipts.is_dir() and any(receipts.glob("*.json"))
 
 
-def secretos_en_commit(sha: str) -> list:
+def nombre_de_credencial(nombre: str) -> bool:
+    # DB_PASSWORD, clientSecret, STRIPE_API_KEY → sí; tokenizer, max_tokens, secretName, token_url → no.
+    seg = [p for p in re.split(r"[^0-9a-zñ]+", re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", nombre).lower()) if p]
+    if not seg or seg[-1] in SUFIJOS_NO_CRED:
+        return False
+    return bool(PALABRAS_CRED & (set(seg) | {a + b for a, b in zip(seg, seg[1:])}))
+
+
+def parece_secreto(valor: str, mezcla: bool = True) -> bool:
+    bajo = valor.lower()
+    if valor[0] in "$<{%!" or valor.startswith(("http://", "https://", "/", "./", "../")):
+        return False  # interpolación, placeholder, tag YAML, URL o ruta
+    if bajo in CLAVES_OBVIAS or any(r in bajo for r in RELLENOS) or len(set(valor)) < 4:
+        return False
+    return not mezcla or bool(re.search(r"[A-Za-z]", valor) and re.search(r"\d", valor))
+
+
+def jwt_publico(payload: str) -> bool:
+    # La anon key de Supabase es un JWT público por diseño: no es una fuga.
+    try:
+        datos = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    except ValueError:
+        return False
+    return isinstance(datos, dict) and datos.get("role") == "anon"
+
+
+def credencial_en_linea(texto: str, ruta: str) -> "str | None":
+    if len(texto) > 1000 or RUTA_TEST_RE.search(ruta):
+        return None
+    for m in ASIGNA_COMILLAS_RE.finditer(texto):
+        if nombre_de_credencial(m.group("n")) and parece_secreto(m.group("v")):
+            return "credencial literal asignada"
+    base = ruta.rsplit("/", 1)[-1].lower()
+    es_env = base == ".env" or base.startswith(".env.") or base.endswith(".env")
+    es_ejemplo = any(p in base for p in ("example", "sample", "template", ".dist"))
+    if not es_ejemplo and (es_env or base.endswith(EXT_CONFIG)):
+        m = ASIGNA_CONFIG_RE.match(texto)
+        # En un .env real toda variable con nombre de credencial lo es: no se exige mezcla.
+        if m and nombre_de_credencial(m.group("n")) and parece_secreto(m.group("v"), mezcla=not es_env):
+            return "credencial en archivo de configuración"
+    for m in URL_CRED_RE.finditer(texto):
+        clave, host = m.group("p"), m.group("h").lower()
+        local = host in HOSTS_LOCALES or host.endswith(SUFIJOS_HOST_EJEMPLO)
+        if clave != m.group("u") and not local and parece_secreto(clave, mezcla=False):
+            return "URL con usuario:clave"
+    for m in JWT_RE.finditer(texto):
+        if not jwt_publico(m.group(1)):
+            return "JWT (token firmado)"
+    return None
+
+
+def huellas_exentas(raiz: Path) -> set:
+    archivo = raiz / RUTA_EXENTOS
+    if not archivo.is_file():
+        return set()
+    lineas = archivo.read_text(encoding="utf-8", errors="replace").splitlines()
+    return {l.split()[0] for l in lineas if l.strip() and not l.lstrip().startswith("#")}
+
+
+def secretos_en_commit(sha: str, exentas: set) -> list:
     # --unified=0: solo líneas añadidas, sin contexto. Sin -c/-m: el diff
     # propio de un merge no se escanea (límite documentado). Bytes + replace:
-    # archivos legacy no-UTF8 no revientan el hook.
+    # archivos legacy no-UTF8 no revientan el hook. Devuelve (ruta, línea,
+    # tipo, huella) — NUNCA el contenido: el aviso acaba en terminales, logs
+    # de CI y transcripciones de agentes.
     r = subprocess.run(
         ["git", "diff-tree", "-r", "-p", "--root", "--no-commit-id", "--unified=0", "--no-renames", sha],
         capture_output=True,
@@ -410,39 +626,60 @@ def secretos_en_commit(sha: str) -> list:
     if r.returncode != 0:
         fallo(f"no pude obtener el diff del commit {sha[:12]}: {r.stderr.decode(errors='replace').strip()}")
     hallazgos = []
+    ruta, n, en_hunk = "?", 0, False
     for linea in r.stdout.decode("utf-8", errors="replace").splitlines():
-        if not linea.startswith("+") or linea.startswith("+++"):
+        if linea.startswith("diff --git "):
+            en_hunk = False
             continue
+        if linea.startswith("@@"):
+            m = HUNK_RE.match(linea)
+            n, en_hunk = (int(m.group(1)) - 1 if m else n), True
+            continue
+        if not en_hunk:
+            if linea.startswith('+++ "b/'):
+                ruta = linea[7:-1]
+            elif linea.startswith("+++ b/"):
+                ruta = linea[6:]
+            continue
+        if not linea.startswith("+"):
+            continue
+        n += 1
         contenido = linea[1:]
         if MARCADOR_NO_SECRETO in contenido:
             continue
-        for patron, nombre in PATRONES_SECRETO:
-            if patron.search(contenido):
-                hallazgos.append((nombre, contenido.strip()[:80]))
-                break
+        tipo = next((nombre for patron, nombre in PATRONES_SECRETO if patron.search(contenido)), None)
+        tipo = tipo or credencial_en_linea(contenido, ruta)
+        if not tipo:
+            continue
+        huella = hashlib.sha256(contenido.strip().encode("utf-8")).hexdigest()[:16]
+        if huella not in exentas:
+            hallazgos.append((ruta, n, tipo, huella))
     return hallazgos
 
 
-def exige_sin_secretos(ramas: list, remoto: "str | None") -> None:
+def exige_sin_secretos(ramas: list, remoto: "str | None", raiz: Path) -> None:
+    exentas = huellas_exentas(raiz)
     hallazgos = []
     vistos = set()
     for local_sha, _remote_ref, remote_sha in ramas:
         if es_sha_cero(local_sha):
             continue
         for c in commits_introducidos(local_sha, remote_sha, remoto):
-            for nombre, linea in secretos_en_commit(c):
-                h = f"commit {c[:12]} · {nombre}: {linea}"
-                if h not in vistos:
-                    vistos.add(h)
-                    hallazgos.append(h)
+            if c in vistos:
+                continue
+            vistos.add(c)
+            for ruta, n, tipo, huella in secretos_en_commit(c, exentas):
+                hallazgos.append(f"commit {c[:12]} · {ruta}:{n} · {tipo} · huella {huella}")
     if hallazgos:
         muestra = "\n".join(f"   - {h}" for h in hallazgos[:10])
         extra = f"\n   … y {len(hallazgos) - 10} más." if len(hallazgos) > 10 else ""
         fallo(
             "el push contiene posibles CREDENCIALES (Principio 2: secretos fuera del código):\n"
             + muestra + extra + "\n"
+            "   No imprimo el valor: está en ese archivo y línea, en ese commit.\n"
             "   Si es real: sácala del historial y RÓTALA — git no olvida; un secreto empujado se invalida, no se borra.\n"
-            f"   Si es falso positivo: añade `{MARCADOR_NO_SECRETO}` como comentario en esa línea."
+            f"   Si es falso positivo (lo decide una persona, nunca el agente): marca la línea con `{MARCADOR_NO_SECRETO}`,\n"
+            f"   o añade su huella a {RUTA_EXENTOS} (una por línea) — sirve para JSON y para commits ya hechos."
         )
 
 
@@ -470,7 +707,7 @@ def verificar_push(remoto: "str | None" = None, url: "str | None" = None) -> Non
 
     # El candado de secretos corre SIEMPRE que se empujan refs: un secreto
     # no espera al primer sello ni goza de la exención de docs/.
-    exige_sin_secretos(ramas, remoto)
+    exige_sin_secretos(ramas, remoto, raiz)
 
     if not candado_activo(raiz):
         ok("aún no hay sellos en este repo — el candado se activa con el primer sello. Push permitido.")
@@ -521,7 +758,8 @@ def verificar_push(remoto: "str | None" = None, url: "str | None" = None) -> Non
                 fallo(
                     f"el código de {remote_ref} está sellado por {t}, pero ese tag NO viaja en este push "
                     f"ni existe en {destino}.\n"
-                    f"   La evidencia debe llegar con el código: git push {destino} <rama> refs/tags/{t}"
+                    "   La evidencia debe llegar con el código. Con push.followTags (lo activa instalar-hook)\n"
+                    f"   viaja sola; si no: git push {destino} <rama> refs/tags/{t}"
                 )
         etiqueta = "solo docs" if not any(
             not solo_docs(archivos_de_commit(c)) for c in commits
@@ -583,6 +821,18 @@ def ruta_hook_efectiva(raiz: Path) -> Path:
     return ruta
 
 
+def asegura_follow_tags() -> None:
+    # El hook exige que el tag de lote viaje con el código: que viaje solo.
+    # Solo se fija si el repo no tiene ya un valor propio.
+    if git_rc("config", "--local", "--get", "push.followTags").returncode != 0:
+        git_rc("config", "--local", "push.followTags", "true")
+
+
+def version_de(texto: str) -> tuple:
+    m = re.search(r'^VERSION = "(\d+(?:\.\d+)*)"', texto, re.M)
+    return tuple(int(x) for x in m.group(1).split(".")) if m else (0,)
+
+
 def instalar_hook() -> None:
     raiz = raiz_repo()
     hook = ruta_hook_efectiva(raiz)
@@ -611,14 +861,48 @@ def instalar_hook() -> None:
         fallo(f"no pude dejar ejecutable el hook en {hook}")
     if not copia.is_file():
         fallo(f"no pude dejar la copia de la herramienta en {copia}")
+    asegura_follow_tags()
     if actual == esperado and copia_al_dia:
         ok(f"hook pre-push ya instalado y exacto: {hook} (copia {NOMBRE_COPIA} al día).")
         return
     accion = "actualizado" if actual is not None else "instalado"
     ok(
         f"hook pre-push {accion} en {hook} (respeta core.hooksPath y worktrees), con su copia "
-        f"autónoma {copia.name} al lado: git bloqueará el push de código no sellado aunque el plugin no esté."
+        f"autónoma {copia.name} al lado: git bloqueará el push de código no sellado aunque el plugin no esté.\n"
+        "   push.followTags activado en este repo: los tags de lote viajan solos con `git push`."
     )
+
+
+def mantiene_hook() -> None:
+    """Pone al día, sin preguntar, un candado stark YA instalado (nunca instala uno nuevo).
+
+    Corre con cada sellar/verificar lanzado desde el plugin: así una corrección
+    de seguridad del plugin llega a los repos ya iniciados sin que nadie se acuerde.
+    """
+    if Path(__file__).name == NOMBRE_COPIA:
+        return
+    try:
+        hook = ruta_hook_efectiva(raiz_repo())
+        if not hook.is_file():
+            return
+        actual = hook.read_text(encoding="utf-8")
+        if not hook_es_de_stark(actual):
+            return  # ajeno o editado a mano: no se toca
+        copia = hook.parent / NOMBRE_COPIA
+        fuente = Path(__file__).resolve().read_bytes()
+        if copia.is_file():
+            previa = copia.read_bytes()
+            if previa != fuente and version_de(previa.decode("utf-8", errors="replace")) <= version_de(fuente.decode("utf-8")):
+                copia.write_bytes(fuente)
+                print(f"ℹ️  SELLO: candado de este repo actualizado a sello.py v{VERSION}.")
+        else:
+            copia.write_bytes(fuente)
+        if actual != contenido_hook() and copia.read_bytes() == fuente:
+            hook.write_text(contenido_hook(), encoding="utf-8")
+            hook.chmod(0o755)
+        asegura_follow_tags()
+    except OSError:
+        pass  # el mantenimiento nunca tumba el comando que lo disparó
 
 
 def main() -> None:
@@ -638,6 +922,8 @@ def main() -> None:
     s3.add_argument("id")
     s3.add_argument("--por", required=True)
     s3.add_argument("--invariantes", action="store_true")
+    s3.add_argument("--tests", default=None, metavar="CMD",
+                    help="comando de la suite: sello lo ejecuta y solo sella si termina en 0")
 
     s4 = sub.add_parser("verificar-push", help="comprobación determinista pre-push (por commit y por ref)")
     s4.add_argument("--remoto", default=None)
@@ -646,12 +932,14 @@ def main() -> None:
     sub.add_parser("instalar-hook", help="cablea verificar-push al hook pre-push efectivo de git")
 
     args = p.parse_args()
+    if args.cmd in ("sellar-doc", "verificar-doc", "sellar-lote"):
+        mantiene_hook()
     if args.cmd == "sellar-doc":
         sellar_doc(args.artefacto, args.por, args.re_sellar)
     elif args.cmd == "verificar-doc":
         verificar_doc(args.artefacto)
     elif args.cmd == "sellar-lote":
-        sellar_lote(args.id, args.por, args.invariantes)
+        sellar_lote(args.id, args.por, args.invariantes, args.tests)
     elif args.cmd == "verificar-push":
         verificar_push(args.remoto, args.url)
     elif args.cmd == "instalar-hook":

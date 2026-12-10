@@ -12,7 +12,8 @@ Evalúa el diff contra los 4 principios, con foco especial en:
 - **Seguridad por diseño** — caza en el diff:
   - Entradas sin validar del lado servidor (la validación de cliente no basta; el servidor es la verdad).
   - Queries o comandos construidos concatenando input (inyección SQL/shell/path) — siempre parametrizar.
-  - Autorización ausente o solo en UI: cada endpoint/acción nueva verifica rol/permiso en servidor.
+  - Autorización ausente o solo en UI: cada endpoint/acción nueva verifica en servidor el rol Y que el recurso pertenece a quien lo pide (acceso a datos ajenos cambiando un id).
+  - Datos del usuario renderizados sin escapar (XSS) y acciones que cambian estado sin protección CSRF cuando la sesión va por cookie.
   - Secretos o credenciales en código, config versionada, fixtures o logs.
   - Datos sensibles del dominio en logs o mensajes de error; errores que exponen stack/detalles internos al usuario.
   - `catch` vacíos o manejo de errores que deja datos a medio escribir (pérdida de datos).
