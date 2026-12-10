@@ -12,6 +12,9 @@ Valida todo lo verificable por máquina en el repo:
      marketplace.json parsean, los nombres coinciden, cada componente
      está donde el layout estándar lo espera, y el contenido que Claude
      Code carga no arrastra rutas de la era "clonar" (.claude/, /stark-*).
+  7. El hook del plugin (hooks/hooks.json): parsea, vigila Bash/Edit/Write
+     y cada comando apunta a un script que existe, con la ruta entre
+     comillas.
 
 Uso: python3 scripts/verificar.py   →   exit 0 = verde.
 """
@@ -125,7 +128,7 @@ def verifica_nombres():
     validos = (
         {p.stem for p in (RAIZ / "agents").glob("*.md")}
         | {p.parent.name for p in (RAIZ / "skills").glob("*/SKILL.md")}
-        | {"stark-lote", "stark-sello"}  # tags RDD y copia del hook (sello.py), no son comandos
+        | {"stark-lote", "stark-sello", "stark-sellos"}  # tags RDD, copia del hook y workflow de CI: no son comandos
     )
     patron = re.compile(
         r"\b((?:analista|arqueologo|disenador|descompositor|prototipador|sdd|stark)-[a-z-]+)"
@@ -207,6 +210,28 @@ def verifica_plugin():
             error(f"{p.relative_to(RAIZ)}: los templates se copian al repo del cliente — ahí ${{CLAUDE_PLUGIN_ROOT}} no se sustituye")
 
 
+def verifica_hooks():
+    ruta = RAIZ / "hooks/hooks.json"
+    try:
+        datos = json.loads(ruta.read_text(encoding="utf-8"))
+        grupos = datos["hooks"]["PreToolUse"]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as e:
+        error(f"hooks/hooks.json: ilegible o sin hooks.PreToolUse — {e}")
+        return
+    vigilados = {h for g in grupos for h in str(g.get("matcher", "")).split("|")}
+    if not {"Bash", "Edit", "Write"} <= vigilados:
+        error("hooks/hooks.json: el guardia debe vigilar Bash, Edit y Write (matcher)")
+    for g in grupos:
+        for h in g.get("hooks", []):
+            comando = h.get("command", "")
+            scripts = re.findall(r'"\$\{CLAUDE_PLUGIN_ROOT\}/([^"]+)"', comando)
+            if h.get("type") != "command" or not scripts:
+                error('hooks/hooks.json: cada hook es type "command" y cita su script como "${CLAUDE_PLUGIN_ROOT}/…" entre comillas')
+            for s in scripts:
+                if not (RAIZ / s).is_file():
+                    error(f"hooks/hooks.json: el script '{s}' no existe")
+
+
 def main():
     verifica_frontmatter()
     verifica_fences()
@@ -214,12 +239,13 @@ def main():
     verifica_nombres()
     verifica_scripts()
     verifica_plugin()
+    verifica_hooks()
     if ERRORES:
         print(f"❌ verificar.py: {len(ERRORES)} problema(s)")
         for e in ERRORES:
             print(f"  - {e}")
         sys.exit(1)
-    print("✅ stark verificado: frontmatters, fences, links, nombres, scripts y manifiesto del plugin en orden.")
+    print("✅ stark verificado: frontmatters, fences, links, nombres, scripts, manifiesto y hook del plugin en orden.")
 
 
 if __name__ == "__main__":

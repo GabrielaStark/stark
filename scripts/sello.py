@@ -24,15 +24,31 @@ Los sellos visibles en Markdown son cortesía de lectura; la autoridad es esto:
   que los lotes de features distintas no colisionen. Con `--tests "<cmd>"`
   sello EJECUTA la suite y solo sella si termina en 0 — el tag dice si los
   tests los corrió sello o solo los declaró quien aprueba.
-- verificar-push (hook): valida POR COMMIT lo que entra al remoto objetivo.
-  Cada commit empujado que toque código debe estar cubierto por un tag de
-  lote (ser el commit sellado o ancestro de uno sellado dentro del push);
-  el tag que cubre debe viajar en el mismo push o existir ya en el remoto
-  (`instalar-hook` activa push.followTags: viaja solo); borrar o mover tags
-  stark-lote-* se rechaza; los commits que solo tocan documentación (docs/,
-  README, CHANGELOG, LICENSE, CONSTITUTION, .gitignore…) pasan.
-  El candado se activa con el primer sello (tag local O receipts
-  commiteados — un clon con receipts ya nace con el candado puesto).
+- Quién aprueba: `--por "Nombre"`, o — sin el flag — la identidad de git
+  del clon (`user.name`). Una identidad de agente (Claude, un bot) se
+  rechaza: el sello registra a la PERSONA que aprueba.
+- verificar-push (hook): valida POR COMMIT lo que entra a una rama
+  PROTEGIDA del remoto objetivo. Cada commit empujado que toque código debe
+  estar cubierto por un tag de lote (ser el commit sellado o ancestro de
+  uno sellado dentro del push); el tag que cubre debe viajar en el mismo
+  push o existir ya en el remoto (`instalar-hook` activa push.followTags:
+  viaja solo); borrar o mover tags stark-lote-* se rechaza; los commits que
+  solo tocan documentación (docs/, README, CHANGELOG, LICENSE,
+  CONSTITUTION, .gitignore…) pasan. El candado se activa con el primer
+  sello (tag local O receipts commiteados — un clon con receipts ya nace
+  con el candado puesto).
+- Ramas protegidas: main, master y la rama principal del remoto — más
+  cualquier ref que no sea rama (un tag de release). Las demás ramas son
+  DE TRABAJO: aceptan código sin sellar, para respaldar y correr CI antes
+  de validar; el sello se exige cuando ese código llega a una protegida.
+  Se cambia en docs/.stark/config.json: {"ramas_protegidas": ["main",
+  "release/*"]} (patrones tipo glob; ["*"] = todas, como antes de 0.5).
+- verificar-rango / instalar-ci: lo que el hook verifica en cada clon, CI
+  lo verifica en el servidor. `instalar-ci` deja un workflow de GitHub
+  Actions y una copia de esta herramienta en .github/; en cada pull request
+  corre `verificar-rango <base> <head>` — sellos y secretos — y así cubre
+  lo que un hook local no puede: un clon sin hook, un `--no-verify`, un
+  merge hecho desde la web.
 - Candado de secretos (mismo hook, Principio 2): cada commit empujado se
   escanea — tokens con formato de proveedor, private keys, credenciales
   asignadas (también con nombre compuesto: DB_PASSWORD, clientSecret,
@@ -48,9 +64,10 @@ Los sellos visibles en Markdown son cortesía de lectura; la autoridad es esto:
 Límites (dichos de frente): el sello REGISTRA identidad — no la firma
 criptográficamente; sin `--tests`, `Tests: PASS` es una declaración. El
 hook es por clon y `--no-verify` lo salta: es un candado contra el descuido
-y la deriva, no contra la mala fe. La garantía definitiva contra
-manipulación requiere además reglas server-side (tags protegidos, CI
-obligatorio). La exención de docs/ es política deliberada (specs y
+y la deriva, no contra la mala fe. `instalar-ci` lleva la verificación al
+servidor; la garantía definitiva contra manipulación requiere además que
+el repo la EXIJA (regla de rama con ese check obligatorio, tags
+protegidos). La exención de docs/ es política deliberada (specs y
 prototipo); si tu docs/ contiene código de producción, ajusta
 NO_CODIGO/solo_docs a tu proyecto.
 
@@ -64,11 +81,13 @@ v1, que llamaba a .claude/scripts/sello.py) se actualiza al reinstalar; uno
 editado a mano o ajeno no se pisa.
 
 Uso:
-  python3 sello.py sellar-doc <artefacto.md> --por "Nombre" [--re-sellar]
+  python3 sello.py sellar-doc <artefacto.md> [--por "Nombre"] [--re-sellar]
   python3 sello.py verificar-doc <artefacto.md>
-  python3 sello.py sellar-lote <id> --por "Nombre" [--tests "<cmd>"] [--invariantes]
+  python3 sello.py sellar-lote <id> [--por "Nombre"] [--tests "<cmd>"] [--invariantes]
   python3 sello.py verificar-push [--remoto <nombre>] [--url <url>]
+  python3 sello.py verificar-rango <base> <head>
   python3 sello.py instalar-hook
+  python3 sello.py instalar-ci
 
 Códigos de salida: 0 = OK, 1 = bloqueado/inválido, 2 = error de uso.
 """
@@ -76,6 +95,7 @@ Códigos de salida: 0 = OK, 1 = bloqueado/inválido, 2 = error de uso.
 import argparse
 import base64
 import datetime
+import fnmatch
 import hashlib
 import json
 import os
@@ -84,13 +104,25 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 SCHEMA = 2
 CANONICALIZACION = "checkbox-v2"
 CANONICALIZACIONES = ("checkbox-v1", "checkbox-v2")
 RECEIPTS_DIR = "docs/.stark/receipts"
 RUTA_FIRMA = "docs/.stark/STARK.md"
 RUTA_EXENTOS = "docs/.stark/no-secretos.txt"
+RUTA_CONFIG = "docs/.stark/config.json"
+# Dónde se exige el sello de lote; el resto de ramas son de trabajo.
+RAMAS_PROTEGIDAS = ("main", "master")
+# Verificación en el servidor (instalar-ci): la copia y su workflow son parte
+# del candado, no del producto — no piden sello de lote.
+COPIA_CI = ".github/stark-sello.py"
+WORKFLOW_CI = ".github/workflows/stark-sellos.yml"
+INFRA_SELLO = {COPIA_CI, WORKFLOW_CI}
+# Identidades que no son de una persona: el sello registra a QUIEN aprueba.
+AGENTE_RE = re.compile(
+    r"(?i)^(?:claude(?: code)?|codex|copilot|cursor(?: agent)?|devin|gemini|chatgpt|agente?|bot|assistant|asistente)$"
+)
 PREFIJO_TAG = "stark-lote-"
 NO_CODIGO = {
     "CONSTITUTION.md", "README.md", "LICENSE", "LICENSE.stark", ".gitignore",
@@ -119,17 +151,20 @@ PATRONES_SECRETO = [
     (re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"), "token de npm"),
     (re.compile(r"\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b"), "API key de SendGrid"),
     (re.compile(r"\bsb_secret_[A-Za-z0-9_-]{20,}"), "secret key de Supabase"),
-    # (?![$<{]) exime placeholders: "${VAR}", "<tu-password>", "{{tpl}}".
-    (re.compile(r"(?i)\b(?:pass(?:word|wd)?|contrase[nñ]a|secret|api[_-]?key|token|clave)\b\s*[:=]\s*[\"'](?![$<{])[^\"'\s]{8,}[\"']"), "credencial literal asignada"),
 ]
 # Heurísticas (credencial_en_linea): lo que los patrones de arriba no ven —
-# nombres compuestos (DB_PASSWORD, clientSecret, "apiKey": en JSON), claves sin
-# comillas en .env/YAML, URLs con usuario:clave y JWT. Se saltan rutas de tests
-# (casi siempre credenciales falsas) y líneas kilométricas (bundles).
+# credenciales asignadas por nombre (password, DB_PASSWORD, clientSecret,
+# "apiKey": en JSON), claves sin comillas en .env/YAML, URLs con usuario:clave
+# y JWT. Se saltan rutas de tests (casi siempre credenciales falsas) y líneas
+# kilométricas (bundles).
 PALABRAS_CRED = {
     "password", "passwd", "pass", "pwd", "contrasena", "contraseña", "secret", "secreto", "token",
     "apikey", "privatekey", "credential", "credentials", "credencial", "credenciales",
 }
+# Las elige una persona: pueden no llevar dígitos ("Tr@vieso!"). Al resto
+# (tokens, API keys: generados) se le exige letra + dígito.
+CLAVES_HUMANAS = {"password", "passwd", "pass", "pwd", "contrasena", "contraseña", "secret", "secreto"}
+SIMBOLOS_CLAVE = "!@#$%^&*+=?~"
 # Último segmento del nombre que delata que NO guarda el secreto, sino algo sobre él.
 SUFIJOS_NO_CRED = {
     "file", "path", "dir", "name", "field", "type", "url", "uri", "endpoint", "header", "env", "id", "ref",
@@ -224,6 +259,25 @@ def valida_nombre(nombre: str) -> str:
     if not n or "[" in n or "]" in n or "YYYY" in n or n.lower() == "nombre":
         fallo(f"nombre de aprobador inválido: {nombre!r}. Debe ser una persona real, sin placeholders.")
     return n
+
+
+def quien_aprueba(por: "str | None") -> str:
+    """La persona a cuyo nombre queda el sello: `--por`, o la identidad de git de este clon."""
+    if por is not None:
+        nombre = valida_nombre(por)
+        if AGENTE_RE.match(nombre):
+            fallo(f"--por {por!r} es el nombre de un agente, no de una persona. El sello registra a QUIEN aprueba: usa su nombre.")
+        return nombre
+    nombre = git_rc("config", "--get", "user.name").stdout.strip()
+    email = git_rc("config", "--get", "user.email").stdout.strip().lower()
+    if not nombre:
+        fallo('no sé a nombre de quién sellar: git no tiene user.name en este clon. Pasa --por "Nombre Apellido".')
+    if AGENTE_RE.match(nombre) or "[bot]" in nombre or email == "noreply@anthropic.com":
+        fallo(
+            f"la identidad de git de este entorno ({nombre}) es la de un agente, no la de quien aprueba.\n"
+            '   Pasa --por "Nombre Apellido" con el nombre de la persona que da la aprobación.'
+        )
+    return valida_nombre(nombre)
 
 
 def valida_fecha(fecha: str) -> bool:
@@ -347,8 +401,8 @@ def motivo_invalido(rel: str, raiz: Path, visitados: tuple = ()) -> "str | None"
     return None
 
 
-def sellar_doc(artefacto: str, por: str, re_sellar: bool = False) -> None:
-    por = valida_nombre(por)
+def sellar_doc(artefacto: str, por: "str | None" = None, re_sellar: bool = False) -> None:
+    por = quien_aprueba(por)
     rel, absoluta = ruta_canonica(artefacto)
     if not absoluta.is_file():
         fallo(f"no existe el artefacto {artefacto}")
@@ -440,18 +494,23 @@ def verificar_doc(artefacto: str) -> None:
     ok(f"{rel} coincide con lo aprobado por {receipt['approved_by']} el {receipt['approved_at']}.{cadena}")
 
 
-def exige_tree_limpio() -> None:
-    porcelain = git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none").strip()
+def exige_tree_limpio(untracked: bool = True) -> None:
+    # Al SELLAR cuenta todo, untracked incluido: la suite corre sobre el árbol
+    # de trabajo y debe ser exactamente el commit. Al EMPUJAR solo cuentan los
+    # archivos versionados: un untracked no viaja ni altera lo ya sellado.
+    modo = "all" if untracked else "no"
+    porcelain = git("status", "--porcelain", f"--untracked-files={modo}", "--ignore-submodules=none").strip()
     if porcelain:
+        que = "archivos modificados, staged o untracked" if untracked else "cambios sin commitear en archivos versionados"
         fallo(
-            "working tree sucio (archivos modificados, staged o untracked):\n"
+            f"working tree sucio ({que}):\n"
             + porcelain
             + "\n   Lo validado debe ser exactamente lo commiteado: commitea o descarta antes de sellar/pushear."
         )
 
 
-def sellar_lote(lote_id: str, por: str, invariantes: bool, tests: "str | None" = None) -> None:
-    por = valida_nombre(por)
+def sellar_lote(lote_id: str, por: "str | None", invariantes: bool, tests: "str | None" = None) -> None:
+    por = quien_aprueba(por)
     if not ID_LOTE_RE.match(lote_id):
         fallo(f"id de lote inválido: {lote_id!r} (usa [A-Za-z0-9._-]; en mantenimiento: <feature>-<n>).")
     exige_tree_limpio()
@@ -501,7 +560,39 @@ def tag_valido_en(sha: str) -> "str | None":
 
 
 def solo_docs(archivos: list) -> bool:
-    return all(a in NO_CODIGO or a.startswith("docs/") for a in archivos)
+    return all(a in NO_CODIGO or a in INFRA_SELLO or a.startswith("docs/") for a in archivos)
+
+
+def ramas_protegidas(raiz: Path, remoto: "str | None") -> list:
+    """Patrones (glob) de las ramas donde se exige sello de lote. El resto son de trabajo."""
+    cfg = raiz / RUTA_CONFIG
+    if cfg.is_file():
+        try:
+            datos = json.loads(cfg.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            datos = None
+        if not isinstance(datos, dict):
+            fallo(f"{RUTA_CONFIG} no es un objeto JSON válido: corrígelo o bórralo (sin él se protegen main y master).")
+        lista = datos.get("ramas_protegidas")
+        if lista is not None:
+            if not isinstance(lista, list) or not all(isinstance(x, str) and x for x in lista):
+                fallo(f'{RUTA_CONFIG}: "ramas_protegidas" debe ser una lista de ramas o patrones, p. ej. ["main", "release/*"].')
+            return lista
+    patrones = list(RAMAS_PROTEGIDAS)
+    if remoto:
+        r = git_rc("symbolic-ref", "--quiet", "--short", f"refs/remotes/{remoto}/HEAD")
+        principal = r.stdout.strip()[len(remoto) + 1:] if r.returncode == 0 else ""
+        if principal and principal not in patrones:
+            patrones.append(principal)
+    return patrones
+
+
+def ref_protegida(ref: str, patrones: list) -> bool:
+    # Solo una rama puede ser "de trabajo": un tag de release o cualquier otra ref lleva candado siempre.
+    if not ref.startswith("refs/heads/"):
+        return True
+    rama = ref[len("refs/heads/"):]
+    return any(fnmatch.fnmatchcase(rama, p) for p in patrones)
 
 
 def archivos_de_commit(sha: str) -> list:
@@ -512,21 +603,25 @@ def archivos_de_commit(sha: str) -> list:
     return [a for a in salida.split("\0") if a]
 
 
-def commits_introducidos(local_sha: str, remote_sha: str, remoto: "str | None") -> list:
+def commits_introducidos(local_sha: str, remote_sha: str, remoto: "str | None", patrones: "list | None" = None) -> list:
     if es_sha_cero(remote_sha):
         # Ref nueva: excluye SOLO lo alcanzable desde los SHAs que el remoto
         # objetivo reporta AHORA (ls-remote), no la caché local de
         # remote-tracking — esa puede estar obsoleta (rama borrada en el
         # servidor) o manipulada, y excusaría código sin sellar. Un SHA del
         # remoto que no exista localmente no se puede excluir: se enumera de
-        # más, nunca de menos (fail-closed).
+        # más, nunca de menos (fail-closed). Con `patrones` (verificación de
+        # sellos), una rama de TRABAJO del remoto tampoco excusa nada: ahí
+        # puede vivir código sin sellar.
         exclusiones = []
         if remoto:
             r = git_rc("ls-remote", "--heads", "--tags", remoto)
             if r.returncode == 0:
                 for linea in r.stdout.splitlines():
                     partes = linea.split()
-                    if partes and git_rc("cat-file", "-e", f"{partes[0]}^{{commit}}").returncode == 0:
+                    if len(partes) < 2 or (patrones is not None and not ref_protegida(partes[1], patrones)):
+                        continue
+                    if git_rc("cat-file", "-e", f"{partes[0]}^{{commit}}").returncode == 0:
                         exclusiones.append(f"^{partes[0]}")
         return [c for c in git("rev-list", local_sha, *exclusiones).splitlines() if c]
     r = git_rc("rev-list", f"{remote_sha}..{local_sha}")
@@ -536,6 +631,25 @@ def commits_introducidos(local_sha: str, remote_sha: str, remoto: "str | None") 
             f"{r.stderr.strip()}\n   Corre `git fetch` del remoto y reintenta."
         )
     return [c for c in r.stdout.splitlines() if c]
+
+
+def cobertura_de(commits: list) -> "tuple[str | None, set, bool]":
+    """(primer commit de código SIN sello | None, tags que cubren, ¿hay código?) de una lista de commits."""
+    sellados = {c: tag_valido_en(c) for c in commits}
+    sellados = {c: t for c, t in sellados.items() if t}
+    tags_usados, hay_codigo = set(), False
+    for c in commits:
+        if solo_docs(archivos_de_commit(c)):
+            continue
+        hay_codigo = True
+        cobertura = next(
+            (t for s, t in sellados.items() if c == s or git_rc("merge-base", "--is-ancestor", c, s).returncode == 0),
+            None,
+        )
+        if not cobertura:
+            return c, tags_usados, True
+        tags_usados.add(cobertura)
+    return None, tags_usados, hay_codigo
 
 
 def tag_llega_al_remoto(tag: str, tags_del_push: set, remoto: "str | None") -> bool:
@@ -554,21 +668,31 @@ def candado_activo(raiz: Path) -> bool:
     return receipts.is_dir() and any(receipts.glob("*.json"))
 
 
+def segmentos(nombre: str) -> list:
+    return [p for p in re.split(r"[^0-9a-zñ]+", re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", nombre).lower()) if p]
+
+
 def nombre_de_credencial(nombre: str) -> bool:
-    # DB_PASSWORD, clientSecret, STRIPE_API_KEY → sí; tokenizer, max_tokens, secretName, token_url → no.
-    seg = [p for p in re.split(r"[^0-9a-zñ]+", re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", nombre).lower()) if p]
+    # password, DB_PASSWORD, clientSecret, STRIPE_API_KEY → sí; tokenizer, max_tokens, secretName, token_url → no.
+    seg = segmentos(nombre)
     if not seg or seg[-1] in SUFIJOS_NO_CRED:
         return False
-    return bool(PALABRAS_CRED & (set(seg) | {a + b for a, b in zip(seg, seg[1:])}))
+    # "clave" solo como última palabra: en español también es la llave de un dict (clave_cache, clave_primaria).
+    return seg[-1] == "clave" or bool(PALABRAS_CRED & (set(seg) | {a + b for a, b in zip(seg, seg[1:])}))
 
 
-def parece_secreto(valor: str, mezcla: bool = True) -> bool:
+def parece_secreto(valor: str, exige: "str | None" = "digito") -> bool:
+    """`exige`: "digito" (letra + dígito), "digito-o-simbolo" (clave elegida por una persona) o None."""
     bajo = valor.lower()
     if valor[0] in "$<{%!" or valor.startswith(("http://", "https://", "/", "./", "../")):
         return False  # interpolación, placeholder, tag YAML, URL o ruta
     if bajo in CLAVES_OBVIAS or any(r in bajo for r in RELLENOS) or len(set(valor)) < 4:
         return False
-    return not mezcla or bool(re.search(r"[A-Za-z]", valor) and re.search(r"\d", valor))
+    if exige is None:
+        return True
+    if not re.search(r"[A-Za-z]", valor):
+        return False
+    return bool(re.search(r"\d", valor)) or (exige == "digito-o-simbolo" and any(s in valor for s in SIMBOLOS_CLAVE))
 
 
 def jwt_publico(payload: str) -> bool:
@@ -584,7 +708,13 @@ def credencial_en_linea(texto: str, ruta: str) -> "str | None":
     if len(texto) > 1000 or RUTA_TEST_RE.search(ruta):
         return None
     for m in ASIGNA_COMILLAS_RE.finditer(texto):
-        if nombre_de_credencial(m.group("n")) and parece_secreto(m.group("v")):
+        nombre = m.group("n")
+        if not nombre_de_credencial(nombre):
+            continue
+        ultima, valor = segmentos(nombre)[-1], m.group("v")
+        if ultima in valor.lower():
+            continue  # el valor repite el nombre ('pwd': 'pwd#module-pwd'): es una referencia, no una clave
+        if parece_secreto(valor, "digito-o-simbolo" if ultima in CLAVES_HUMANAS else "digito"):
             return "credencial literal asignada"
     base = ruta.rsplit("/", 1)[-1].lower()
     es_env = base == ".env" or base.startswith(".env.") or base.endswith(".env")
@@ -592,12 +722,12 @@ def credencial_en_linea(texto: str, ruta: str) -> "str | None":
     if not es_ejemplo and (es_env or base.endswith(EXT_CONFIG)):
         m = ASIGNA_CONFIG_RE.match(texto)
         # En un .env real toda variable con nombre de credencial lo es: no se exige mezcla.
-        if m and nombre_de_credencial(m.group("n")) and parece_secreto(m.group("v"), mezcla=not es_env):
+        if m and nombre_de_credencial(m.group("n")) and parece_secreto(m.group("v"), None if es_env else "digito"):
             return "credencial en archivo de configuración"
     for m in URL_CRED_RE.finditer(texto):
         clave, host = m.group("p"), m.group("h").lower()
         local = host in HOSTS_LOCALES or host.endswith(SUFIJOS_HOST_EJEMPLO)
-        if clave != m.group("u") and not local and parece_secreto(clave, mezcla=False):
+        if clave != m.group("u") and not local and parece_secreto(clave, None):
             return "URL con usuario:clave"
     for m in JWT_RE.finditer(texto):
         if not jwt_publico(m.group(1)):
@@ -658,23 +788,25 @@ def secretos_en_commit(sha: str, exentas: set) -> list:
 
 
 def exige_sin_secretos(ramas: list, remoto: "str | None", raiz: Path) -> None:
-    exentas = huellas_exentas(raiz)
-    hallazgos = []
-    vistos = set()
+    commits = []
     for local_sha, _remote_ref, remote_sha in ramas:
         if es_sha_cero(local_sha):
             continue
-        for c in commits_introducidos(local_sha, remote_sha, remoto):
-            if c in vistos:
-                continue
-            vistos.add(c)
-            for ruta, n, tipo, huella in secretos_en_commit(c, exentas):
-                hallazgos.append(f"commit {c[:12]} · {ruta}:{n} · {tipo} · huella {huella}")
+        commits += [c for c in commits_introducidos(local_sha, remote_sha, remoto) if c not in commits]
+    falla_si_hay_secretos(commits, raiz, "el push")
+
+
+def falla_si_hay_secretos(commits: list, raiz: Path, que: str) -> None:
+    exentas = huellas_exentas(raiz)
+    hallazgos = []
+    for c in commits:
+        for ruta, n, tipo, huella in secretos_en_commit(c, exentas):
+            hallazgos.append(f"commit {c[:12]} · {ruta}:{n} · {tipo} · huella {huella}")
     if hallazgos:
         muestra = "\n".join(f"   - {h}" for h in hallazgos[:10])
         extra = f"\n   … y {len(hallazgos) - 10} más." if len(hallazgos) > 10 else ""
         fallo(
-            "el push contiene posibles CREDENCIALES (Principio 2: secretos fuera del código):\n"
+            f"{que} contiene posibles CREDENCIALES (Principio 2: secretos fuera del código):\n"
             + muestra + extra + "\n"
             "   No imprimo el valor: está en ese archivo y línea, en ese commit.\n"
             "   Si es real: sácala del historial y RÓTALA — git no olvida; un secreto empujado se invalida, no se borra.\n"
@@ -715,7 +847,7 @@ def verificar_push(remoto: "str | None" = None, url: "str | None" = None) -> Non
 
     if not updates:
         # Invocación manual (sin refs): pre-vuelo sobre HEAD.
-        exige_tree_limpio()
+        exige_tree_limpio(untracked=False)
         head = git("rev-parse", "HEAD").strip()
         tag = tag_valido_en(head)
         if not tag:
@@ -726,32 +858,28 @@ def verificar_push(remoto: "str | None" = None, url: "str | None" = None) -> Non
         ok(f"HEAD {head[:12]} está sellado ({tag}). Pre-vuelo OK — el hook validará las refs del push real.")
         return
 
+    patrones = ramas_protegidas(raiz, remoto)
     hay_codigo = False
     detalle = []
     for local_sha, remote_ref, remote_sha in ramas:
         if es_sha_cero(local_sha):  # borrado de rama: no entrega contenido
             continue
-        commits = commits_introducidos(local_sha, remote_sha, remoto)
-        sellados = {c: tag_valido_en(c) for c in commits}
-        sellados = {c: t for c, t in sellados.items() if t}
-        tags_usados = set()
-        for c in commits:
-            archivos = archivos_de_commit(c)
-            if solo_docs(archivos):
-                continue
-            hay_codigo = True
-            cobertura = None
-            for s, t in sellados.items():
-                if c == s or git_rc("merge-base", "--is-ancestor", c, s).returncode == 0:
-                    cobertura = t
-                    break
-            if not cobertura:
-                fallo(
-                    f"el push a {remote_ref} entrega CÓDIGO sin sellar (commit {c[:12]}):\n"
-                    f"   no es un commit sellado ni ancestro de un lote sellado dentro del push.\n"
-                    "   Lo validado debe ser exactamente lo entregado: valida el lote y séllalo (sellar-lote)."
-                )
-            tags_usados.add(cobertura)
+        if not ref_protegida(remote_ref, patrones):
+            # Rama de trabajo: respaldo y CI antes de validar. El sello se
+            # exige cuando ese código llegue a una rama protegida.
+            detalle.append(f"{remote_ref}: rama de trabajo (sin candado de sellos)")
+            continue
+        commits = commits_introducidos(local_sha, remote_sha, remoto, patrones)
+        sin_sello, tags_usados, con_codigo = cobertura_de(commits)
+        if sin_sello:
+            fallo(
+                f"el push a {remote_ref} entrega CÓDIGO sin sellar (commit {sin_sello[:12]}):\n"
+                f"   no es un commit sellado ni ancestro de un lote sellado dentro del push.\n"
+                "   Lo validado debe ser exactamente lo entregado: valida el lote y séllalo (sellar-lote).\n"
+                "   ¿Es trabajo en curso? Empújalo a una rama de trabajo: ahí no se exige sello "
+                f"(protegidas: {', '.join(patrones) or 'ninguna'})."
+            )
+        hay_codigo = hay_codigo or con_codigo
         for t in sorted(tags_usados):
             if not tag_llega_al_remoto(t, tags_del_push, remoto):
                 destino = remoto or "el remoto"
@@ -761,13 +889,37 @@ def verificar_push(remoto: "str | None" = None, url: "str | None" = None) -> Non
                     "   La evidencia debe llegar con el código. Con push.followTags (lo activa instalar-hook)\n"
                     f"   viaja sola; si no: git push {destino} <rama> refs/tags/{t}"
                 )
-        etiqueta = "solo docs" if not any(
-            not solo_docs(archivos_de_commit(c)) for c in commits
-        ) else f"sellado ({', '.join(sorted(tags_usados))})"
+        etiqueta = f"sellado ({', '.join(sorted(tags_usados))})" if con_codigo else "solo docs"
         detalle.append(f"{remote_ref}: {etiqueta}")
     if hay_codigo:
-        exige_tree_limpio()
+        exige_tree_limpio(untracked=False)
     ok("push verificado — " + ("; ".join(detalle) if detalle else "sin contenido nuevo") + ".")
+
+
+def verificar_rango(base: str, head: str) -> None:
+    """Lo que el hook verifica en un push, sobre un rango ya empujado: para CI (pull requests)."""
+    if base.startswith("-") or head.startswith("-"):
+        fallo("verificar-rango espera dos commits o refs: <base> <head>.")
+    raiz = raiz_repo()
+    r = git_rc("rev-list", f"{base}..{head}")
+    if r.returncode != 0:
+        fallo(
+            f"no puedo enumerar los commits de {base}..{head}: {r.stderr.strip()}\n"
+            "   En CI hace falta el historial completo (actions/checkout con fetch-depth: 0)."
+        )
+    commits = [c for c in r.stdout.splitlines() if c]
+    falla_si_hay_secretos(commits, raiz, "el rango")
+    if not candado_activo(raiz):
+        ok(f"{len(commits)} commit(s) sin credenciales; aún no hay sellos en este repo.")
+        return
+    sin_sello, tags_usados, con_codigo = cobertura_de(commits)
+    if sin_sello:
+        fallo(
+            f"el rango trae CÓDIGO sin sellar (commit {sin_sello[:12]}): ningún tag {PREFIJO_TAG}* válido lo cubre.\n"
+            "   Valida el lote con el humano, séllalo (sellar-lote) y empuja: el tag viaja con `git push`."
+        )
+    etiqueta = f"código sellado ({', '.join(sorted(tags_usados))})" if con_codigo else "solo docs"
+    ok(f"rango verificado — {len(commits)} commit(s), sin credenciales, {etiqueta}.")
 
 
 def contenido_hook(version: str = VERSION) -> str:
@@ -873,6 +1025,58 @@ def instalar_hook() -> None:
     )
 
 
+def contenido_workflow(version: str = VERSION) -> str:
+    return (
+        f"# {MARCADOR_HOOK}: verifica en el servidor lo que el hook pre-push verifica en cada clon —\n"
+        "# que el código del pull request esté sellado y no traiga credenciales.\n"
+        f"# Instalado por sello.py v{version} (instalar-ci). Corre la copia {COPIA_CI}.\n"
+        "name: stark-sellos\n"
+        "on:\n"
+        "  pull_request:\n"
+        "permissions:\n"
+        "  contents: read\n"
+        "jobs:\n"
+        "  sellos:\n"
+        "    runs-on: ubuntu-latest\n"
+        "    steps:\n"
+        "      - uses: actions/checkout@v4\n"
+        "        with:\n"
+        "          fetch-depth: 0\n"
+        "      - name: Sellos y secretos del pull request\n"
+        "        env:\n"
+        "          BASE_SHA: ${{ github.event.pull_request.base.sha }}\n"
+        "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n"
+        "        run: |\n"
+        "          git fetch --quiet --tags origin\n"
+        f'          python3 {COPIA_CI} verificar-rango "$BASE_SHA" "$HEAD_SHA"\n'
+    )
+
+
+def instalar_ci() -> None:
+    raiz = raiz_repo()
+    fuente = Path(__file__).resolve().read_bytes()
+    copia, flujo = raiz / COPIA_CI, raiz / WORKFLOW_CI
+    esperado = contenido_workflow()
+    actual = flujo.read_text(encoding="utf-8") if flujo.is_file() else None
+    if actual is not None and actual != esperado and MARCADOR_HOOK not in actual:
+        fallo(f"ya existe {WORKFLOW_CI} y no es de stark. Intégralo a mano — no lo piso.")
+    previa = copia.read_bytes() if copia.is_file() else None
+    if previa is not None and version_de(previa.decode("utf-8", errors="replace")) > version_de(fuente.decode("utf-8")):
+        fallo(f"{COPIA_CI} es de una versión más nueva que esta herramienta: actualiza stark en vez de retroceder la copia.")
+    if previa == fuente and actual == esperado:
+        ok(f"verificación en el servidor ya instalada y al día ({WORKFLOW_CI}).")
+        return
+    flujo.parent.mkdir(parents=True, exist_ok=True)
+    copia.write_bytes(fuente)
+    flujo.write_text(esperado, encoding="utf-8")
+    ok(
+        f"verificación en el servidor lista: {WORKFLOW_CI} + {COPIA_CI}.\n"
+        "   Commitea los dos archivos (no piden sello de lote). En cada pull request, GitHub Actions comprobará\n"
+        "   que el código esté sellado y no traiga credenciales — también si alguien empujó sin el hook.\n"
+        "   Para que sea obligatorio: en GitHub, regla de rama sobre main que exija el check `sellos`."
+    )
+
+
 def mantiene_hook() -> None:
     """Pone al día, sin preguntar, un candado stark YA instalado (nunca instala uno nuevo).
 
@@ -892,15 +1096,27 @@ def mantiene_hook() -> None:
         fuente = Path(__file__).resolve().read_bytes()
         if copia.is_file():
             previa = copia.read_bytes()
-            if previa != fuente and version_de(previa.decode("utf-8", errors="replace")) <= version_de(fuente.decode("utf-8")):
+            v_previa = version_de(previa.decode("utf-8", errors="replace"))
+            if previa != fuente and v_previa <= version_de(fuente.decode("utf-8")):
                 copia.write_bytes(fuente)
                 print(f"ℹ️  SELLO: candado de este repo actualizado a sello.py v{VERSION}.")
+                if v_previa < (0, 5):
+                    print(
+                        "   Novedad: el sello de lote se exige en main/master (y la rama principal del remoto); las demás\n"
+                        "   ramas aceptan trabajo en curso. Para exigirlo en todas: "
+                        f'{{"ramas_protegidas": ["*"]}} en {RUTA_CONFIG}.'
+                    )
         else:
             copia.write_bytes(fuente)
         if actual != contenido_hook() and copia.read_bytes() == fuente:
             hook.write_text(contenido_hook(), encoding="utf-8")
             hook.chmod(0o755)
         asegura_follow_tags()
+        # La copia de CI es un archivo versionado: no se toca sola (ensuciaría el
+        # árbol justo antes de sellar) — se avisa.
+        ci = raiz_repo() / COPIA_CI
+        if ci.is_file() and version_de(ci.read_text(encoding="utf-8", errors="replace")) < version_de(fuente.decode("utf-8")):
+            print(f"ℹ️  SELLO: la copia de CI ({COPIA_CI}) quedó atrás: ponla al día con `instalar-ci` y commitea.")
     except OSError:
         pass  # el mantenimiento nunca tumba el comando que lo disparó
 
@@ -911,7 +1127,7 @@ def main() -> None:
 
     s1 = sub.add_parser("sellar-doc", help="sella un artefacto aprobado (línea visible + receipt sha256)")
     s1.add_argument("artefacto")
-    s1.add_argument("--por", required=True)
+    s1.add_argument("--por", default=None, help="quién aprueba (por defecto: git config user.name)")
     s1.add_argument("--re-sellar", action="store_true", dest="re_sellar",
                     help="pisa un receipt existente (solo tras nueva aprobación humana)")
 
@@ -920,7 +1136,7 @@ def main() -> None:
 
     s3 = sub.add_parser("sellar-lote", help="sella el commit validado con un annotated tag")
     s3.add_argument("id")
-    s3.add_argument("--por", required=True)
+    s3.add_argument("--por", default=None, help="quién aprueba (por defecto: git config user.name)")
     s3.add_argument("--invariantes", action="store_true")
     s3.add_argument("--tests", default=None, metavar="CMD",
                     help="comando de la suite: sello lo ejecuta y solo sella si termina en 0")
@@ -929,7 +1145,12 @@ def main() -> None:
     s4.add_argument("--remoto", default=None)
     s4.add_argument("--url", default=None)
 
+    s5 = sub.add_parser("verificar-rango", help="sellos y secretos de un rango ya empujado (CI de pull requests)")
+    s5.add_argument("base")
+    s5.add_argument("head")
+
     sub.add_parser("instalar-hook", help="cablea verificar-push al hook pre-push efectivo de git")
+    sub.add_parser("instalar-ci", help="deja en .github/ el workflow y la copia que verifican cada pull request")
 
     args = p.parse_args()
     if args.cmd in ("sellar-doc", "verificar-doc", "sellar-lote"):
@@ -942,8 +1163,12 @@ def main() -> None:
         sellar_lote(args.id, args.por, args.invariantes, args.tests)
     elif args.cmd == "verificar-push":
         verificar_push(args.remoto, args.url)
+    elif args.cmd == "verificar-rango":
+        verificar_rango(args.base, args.head)
     elif args.cmd == "instalar-hook":
         instalar_hook()
+    elif args.cmd == "instalar-ci":
+        instalar_ci()
 
 
 if __name__ == "__main__":

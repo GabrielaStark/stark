@@ -14,7 +14,10 @@ exentas, fugas realistas y falsos positivos), la copia autónoma del hook
 (stark v2: la herramienta vive en el plugin, FUERA del repo; el hook corre
 su propia copia, sobrevive a que el plugin desaparezca y se pone al día
 sola; el hook v1 migra), la cadena de aprobación entre documentos, el fin
-de línea CRLF y la suite ejecutada por sellar-lote.
+de línea CRLF, la suite ejecutada por sellar-lote, la identidad de quien
+aprueba (git, nunca un agente), las ramas de trabajo (sin sello hasta llegar
+a una protegida), la verificación en el servidor (instalar-ci,
+verificar-rango) y el guardia del plugin (el agente no se aprueba solo).
 
 Requisitos: Python 3.9+ y Git 2.29+ en PATH (sin dependencias de pip).
 Uso: python3 scripts/test_sello.py   →   exit 0 = todo verde.
@@ -240,11 +243,12 @@ def flujo_principal(base):
     (repo / "app.py").write_text("v4-dirty\n")
     caso("código modificado sin commit bloquea el push", run(["git", "push", "-q", "origin", "main"], repo), False)
     git(repo, "checkout", "-q", "--", "app.py")
-    (repo / "colado.txt").write_text("secreto\n")
-    caso("archivo untracked bloquea el push", run(["git", "push", "-q", "origin", "main"], repo), False)
-    (repo / "colado.txt").unlink()
-    caso("limpio y sellado, el push pasa",
+    (repo / "colado.txt").write_text("nota suelta\n")
+    caso("un archivo untracked NO bloquea el push: ni viaja ni altera lo sellado",
          run(["git", "push", "-q", "origin", "main", "refs/tags/stark-lote-feature-a-3"], repo), True)
+    caso("pero sí bloquea SELLAR: la suite corre sobre el árbol de trabajo",
+         sello(repo, "sellar-lote", "con-untracked", "--por", "Gabriela"), False)
+    (repo / "colado.txt").unlink()
 
     print("— Multi-remoto: ref nueva se evalúa contra SU remoto (P1-03) —")
     remoto_b = base / "remoto-b.git"
@@ -258,7 +262,7 @@ def flujo_principal(base):
     git(repo, "update-ref", "refs/remotes/b/fantasma", fantasma)
     git(repo, "checkout", "-q", "-b", "colada")
     caso("caché de remote-tracking obsoleta/manipulada tampoco excusa código (ls-remote manda)",
-         run(["git", "push", "-q", "b", "colada"], repo), False)
+         run(["git", "push", "-q", "b", "colada:master"], repo), False)
     git(repo, "checkout", "-q", "main")
     git(repo, "branch", "-D", "colada")
     git(repo, "update-ref", "-d", "refs/remotes/b/fantasma")
@@ -437,6 +441,8 @@ def fugas_realistas(base):
         ("AWS secret access key", "cfg.ini", "aws_secret_access_key = " + "wJalrXUtnFEMIK7MDENG" + "bPxRfiCYzzEXAMPLEKEY"),
         ("JWT de servicio", "cfg.js", f"const k = '{jwt}'"),
         ("token de GitLab", "cfg.py", 'T = "' + "glpat-" + "a1B2c3D4e5F6g7H8i9J0" + '"'),
+        ("contraseña sin dígitos pero con símbolo", "cfg.py", 'password = "' + "Tr@vieso" + "!Mio" + '"'),
+        ("`clave` como nombre de credencial", "cfg.py", f'clave = "{clave}"'),
     ]
     for desc, archivo, contenido in fugas:
         empuja(f"fuga bloqueada: {desc}", archivo, contenido, False)
@@ -451,6 +457,9 @@ def fugas_realistas(base):
         ("compose de desarrollo sin dígitos", "compose.yml", "POSTGRES_PASSWORD: postgres"),
         ("anon key pública de Supabase", "cfg.js", f"const anon = '{jwt_anon}'"),
         ("credencial falsa en ruta de tests", "tests/test_login.py", f'USER_PASSWORD = "{clave}"'),
+        ("ejemplo de documentación sin dígitos", "README.md", "token: 'myregistrytoken'"),
+        ("etiqueta de interfaz, no una clave", "i18n.js", "password: 'Passwort',"),
+        ("`clave` como llave de un dict", "cache.py", 'clave_cache = "usuarios:v2:lista"'),
     ]
     for desc, archivo, contenido in inocuos:
         empuja(f"sin falso positivo: {desc}", archivo, contenido, True)
@@ -532,6 +541,223 @@ def cadena_y_evidencia(base):
     caso("sin --tests se sigue pudiendo sellar", sello(repo, "sellar-lote", "c2", "--por", "Gabriela"), True)
     cierto("pero el tag lo marca como declarado",
            "declarado" in git(repo, "tag", "-l", "--format=%(contents)", "stark-lote-c2"))
+
+
+def identidad(base):
+    print("— Quién aprueba: la identidad de git, nunca la de un agente —")
+    repo = nuevo_repo(base, "proyecto-identidad")
+    (repo / "docs/doc.md").write_text("# Doc\n\n> Estado: PENDIENTE\n\nx\n")
+    commit_todo(repo, "inicial")
+    git(repo, "config", "user.name", "Gabriela Carmona")
+    caso("sellar-doc sin --por toma el nombre de git", sello(repo, "sellar-doc", "docs/doc.md"), True)
+    receipt = json.loads(next((repo / "docs/.stark/receipts").glob("*.json")).read_text())
+    cierto("el receipt queda a nombre de la persona de git", receipt["approved_by"] == "Gabriela Carmona", str(receipt))
+    commit_todo(repo, "doc sellado")
+    caso("sellar-lote sin --por también", sello(repo, "sellar-lote", "i1"), True)
+    cierto("el tag de lote lleva ese nombre",
+           "Aprobado por: Gabriela Carmona" in git(repo, "tag", "-l", "--format=%(contents)", "stark-lote-i1"))
+    git(repo, "config", "user.name", "Claude")
+    git(repo, "config", "user.email", "noreply@anthropic.com")
+    r = sello(repo, "sellar-doc", "docs/doc.md", "--re-sellar")
+    caso("con identidad de agente en git, sin --por NO se sella", r, False)
+    cierto("y pide el nombre de la persona", "--por" in r.stdout, r.stdout)
+    caso("--por con el nombre de un agente se rechaza",
+         sello(repo, "sellar-doc", "docs/doc.md", "--por", "Claude", "--re-sellar"), False)
+    caso("--por con una persona real, sí",
+         sello(repo, "sellar-doc", "docs/doc.md", "--por", "Claude Dupont", "--re-sellar"), True)
+    git(repo, "config", "user.name", "")
+    caso("sin user.name y sin --por se rechaza", sello(repo, "sellar-lote", "i2"), False)
+
+
+def ramas_de_trabajo(base):
+    print("— Ramas de trabajo: respaldo sin sello; el sello se exige al llegar a una protegida —")
+    remoto = base / "remoto-ramas.git"
+    run(["git", "init", "-q", "--bare", str(remoto)], base)
+    repo = nuevo_repo(base, "proyecto-ramas")
+    (repo / "app.py").write_text("v1\n")
+    (repo / "docs/doc.md").write_text("# Doc\n\n> Estado: PENDIENTE\n\nx\n")
+    commit_todo(repo, "inicial")
+    git(repo, "remote", "add", "origin", str(remoto))
+    caso("instalar-hook", sello(repo, "instalar-hook"), True)
+    caso("push inicial", run(["git", "push", "-q", "-u", "origin", "main"], repo), True)
+    caso("sellar doc (activa el candado)", sello(repo, "sellar-doc", "docs/doc.md"), True)
+    commit_todo(repo, "doc sellado")
+    caso("push del sello", run(["git", "push", "-q", "origin", "main"], repo), True)
+
+    git(repo, "checkout", "-q", "-b", "wip")
+    (repo / "app.py").write_text("v2 en curso\n")
+    commit_todo(repo, "trabajo en curso")
+    r = run(["git", "push", "-u", "origin", "wip"], repo)
+    caso("código SIN sellar a una rama de trabajo pasa (respaldo y CI)", r, True)
+    cierto("y el hook lo dice", "rama de trabajo" in r.stdout + r.stderr, r.stdout + r.stderr)
+    caso("ese mismo código hacia main se bloquea", run(["git", "push", "-q", "origin", "wip:main"], repo), False)
+    caso("una rama protegida NUEVA no se excusa con la rama de trabajo del remoto",
+         run(["git", "push", "-q", "origin", "wip:master"], repo), False)
+    git(repo, "tag", "v9")
+    caso("un tag de release sobre código sin sellar se bloquea",
+         run(["git", "push", "-q", "origin", "refs/tags/v9"], repo), False)
+    git(repo, "tag", "-d", "v9")
+
+    punto = git(repo, "rev-parse", "HEAD")
+    aws = "AKIA" + "0123456789ABCDEF"
+    (repo / "cfg.py").write_text(f'K = "{aws}"\n')
+    commit_todo(repo, "fuga en rama de trabajo")
+    caso("el candado de secretos SÍ aplica en ramas de trabajo",
+         run(["git", "push", "-q", "origin", "wip"], repo), False)
+    git(repo, "reset", "-q", "--hard", punto)
+
+    git(repo, "checkout", "-q", "main")
+    git(repo, "merge", "-q", "--ff-only", "wip")
+    caso("al llegar a main, sin sello no pasa", run(["git", "push", "-q", "origin", "main"], repo), False)
+    caso("sellar-lote r1", sello(repo, "sellar-lote", "r1"), True)
+    caso("sellado, llega a main", run(["git", "push", "-q", "origin", "main"], repo), True)
+
+    cfg = repo / "docs/.stark/config.json"
+    git(repo, "checkout", "-q", "-b", "wip2")
+    cfg.write_text('{"ramas_protegidas": ["*"]}\n')
+    commit_todo(repo, "config: todas protegidas")
+    (repo / "app.py").write_text("v3 en curso\n")
+    commit_todo(repo, "más trabajo")
+    caso('con ["*"], toda rama exige sello (como antes de 0.5)',
+         run(["git", "push", "-q", "origin", "wip2"], repo), False)
+    cfg.write_text('{"ramas_protegidas": ["main", "release/*"]}\n')
+    commit_todo(repo, "config: main y release/*")
+    caso("con patrones, la rama de trabajo vuelve a pasar", run(["git", "push", "-q", "origin", "wip2"], repo), True)
+    caso("y la que encaja en el patrón (release/*) exige sello",
+         run(["git", "push", "-q", "origin", "wip2:release/1.0"], repo), False)
+    cfg.write_text("{esto no es json\n")
+    commit_todo(repo, "config rota")
+    caso("config ilegible: el push se bloquea (nunca abre el candado en silencio)",
+         run(["git", "push", "-q", "origin", "wip2"], repo), False)
+    cfg.unlink()
+    commit_todo(repo, "sin config")
+    git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+    caso("la rama principal del remoto también está protegida (origin/HEAD → trunk)",
+         run(["git", "push", "-q", "origin", "wip2:trunk"], repo), False)
+
+
+def verificacion_en_ci(base):
+    print("— Verificación en el servidor: instalar-ci y verificar-rango —")
+    remoto = base / "remoto-ci.git"
+    run(["git", "init", "-q", "--bare", str(remoto)], base)
+    repo = nuevo_repo(base, "proyecto-ci")
+    (repo / "app.py").write_text("v1\n")
+    (repo / "docs/doc.md").write_text("# Doc\n\n> Estado: PENDIENTE\n\nx\n")
+    commit_todo(repo, "inicial")
+    git(repo, "remote", "add", "origin", str(remoto))
+    caso("instalar-hook", sello(repo, "instalar-hook"), True)
+    caso("push inicial", run(["git", "push", "-q", "-u", "origin", "main"], repo), True)
+    caso("sellar doc (activa el candado)", sello(repo, "sellar-doc", "docs/doc.md"), True)
+    commit_todo(repo, "doc sellado")
+    caso("push del sello", run(["git", "push", "-q", "origin", "main"], repo), True)
+
+    caso("instalar-ci deja workflow y copia", sello(repo, "instalar-ci"), True)
+    flujo = repo / ".github/workflows/stark-sellos.yml"
+    copia = repo / ".github/stark-sello.py"
+    cierto("el workflow solo lee el repo y corre la copia",
+           "contents: read" in flujo.read_text() and ".github/stark-sello.py verificar-rango" in flujo.read_text())
+    cierto("la copia es la herramienta", copia.read_text(encoding="utf-8") == SELLO_SRC)
+    commit_todo(repo, "ci: verificación de sellos")
+    caso("el commit de la verificación pasa a main sin sello de lote y sin alarma de secretos",
+         run(["git", "push", "-q", "origin", "main"], repo), True)
+    caso("instalar-ci es idempotente", sello(repo, "instalar-ci"), True)
+    cierto("y no ensucia el árbol", git(repo, "status", "--porcelain") == "")
+    base_sha = git(repo, "rev-parse", "HEAD")
+
+    git(repo, "checkout", "-q", "-b", "feature")
+    (repo / "app.py").write_text("v2\n")
+    commit_todo(repo, "feature")
+    caso("la rama de trabajo se empuja sin sello", run(["git", "push", "-q", "-u", "origin", "feature"], repo), True)
+    r = run([sys.executable, str(copia), "verificar-rango", base_sha, "HEAD"], repo)
+    caso("CI: un pull request con código sin sellar NO pasa", r, False)
+    caso("sellar-lote f1", sello(repo, "sellar-lote", "f1"), True)
+    caso("CI: sellado, pasa", run([sys.executable, str(copia), "verificar-rango", base_sha, "HEAD"], repo), True)
+    aws = "AKIA" + "0123456789ABCDEF"
+    (repo / "docs/nota.md").write_text(f"llave: {aws}\n")
+    commit_todo(repo, "nota con fuga")
+    r = run([sys.executable, str(copia), "verificar-rango", base_sha, "HEAD"], repo)
+    caso("CI: una credencial en el rango NO pasa", r, False)
+    cierto("y tampoco en CI se imprime el valor", aws not in r.stdout + r.stderr, r.stdout + r.stderr)
+    caso("verificar-rango rechaza argumentos con forma de opción",
+         run([sys.executable, str(copia), "verificar-rango", "--", "--output=x", "HEAD"], repo), False)
+
+    ajeno = nuevo_repo(base, "proyecto-ci-ajeno")
+    (ajeno / ".github/workflows").mkdir(parents=True)
+    (ajeno / ".github/workflows/stark-sellos.yml").write_text("name: otro\n")
+    commit_todo(ajeno, "inicial")
+    caso("instalar-ci no pisa un workflow ajeno con ese nombre", sello(ajeno, "instalar-ci"), False)
+
+
+def guardia(base):
+    print("— Guardia (hook del plugin): el agente no se aprueba solo —")
+    script = RAIZ / "scripts/guardia.py"
+    proyecto = base / "proyecto-guardia"
+    (proyecto / "docs/.stark/receipts").mkdir(parents=True)
+    fuera = base / "sin-stark"
+    fuera.mkdir()
+
+    def pide(herramienta, entrada, cwd=proyecto):
+        r = run([sys.executable, str(script)], base,
+                stdin=json.dumps({"tool_name": herramienta, "cwd": str(cwd), "tool_input": entrada}))
+        if r.returncode != 0:
+            return None
+        return '"permissionDecision": "ask"' in r.stdout
+
+    def bash(desc, comando, esperado, cwd=proyecto):
+        cierto(desc, pide("Bash", {"command": comando}, cwd) is esperado, comando)
+
+    bash("sellar-doc pide confirmación humana", 'python3 "/plugin/scripts/sello.py" sellar-doc docs/requirements.md', True)
+    bash("sellar-lote también", "python3 /plugin/scripts/sello.py sellar-lote 3 --tests 'npm test'", True)
+    bash("y con la copia del hook", "python3 .git/hooks/stark-sello.py sellar-doc docs/design.md --re-sellar", True)
+    bash("y con la ruta en una variable", 'S=/plugin/scripts/sello.py; python3 "$S" sellar-lote 4', True)
+    bash("verificar-doc no pregunta", 'python3 "/plugin/scripts/sello.py" verificar-doc docs/requirements.md', False)
+    bash("buscar la palabra sellar-doc no pregunta", "grep -rn sellar-doc README.md", False)
+    bash("correr la suite no pregunta", "python3 scripts/test_sello.py", False)
+    bash("git push normal no pregunta", "git push -u origin main", False)
+    bash("git push --no-verify pregunta", "git add -A && git commit -m x && git push --no-verify origin main", True)
+    bash("…solo en proyectos stark", "git push --no-verify origin main", False, cwd=fuera)
+    bash("mover core.hooksPath pregunta", "git config core.hooksPath /tmp/vacio", True)
+    bash("leer core.hooksPath no", "git config --get core.hooksPath", False)
+    bash("git -c core.hooksPath=… push pregunta", "git -c core.hooksPath=/dev/null push origin main", True)
+    bash("tag de lote hecho a mano pregunta", "git tag -a stark-lote-9 -m 'Tests: PASS'", True)
+    bash("borrar un tag de lote pregunta", "git tag -d stark-lote-9", True)
+    bash("listar tags de lote no", "git tag -l 'stark-lote-*'", False)
+    bash("escribir un receipt por shell pregunta", "echo '{}' > docs/.stark/receipts/x.json", True)
+    bash("borrar un receipt pregunta", "git rm docs/.stark/receipts/x.json", True)
+    bash("commitear los receipts no pregunta", "git add docs/.stark/receipts && git commit -m sello", False)
+    bash("leer un receipt no pregunta", "cat docs/.stark/receipts/x.json", False)
+    bash("añadir el marcador por shell pregunta", "sed -i 's/$/ # stark:no-secreto/' cfg.py", True)
+
+    def archivo(desc, herramienta, entrada, esperado):
+        cierto(desc, pide(herramienta, entrada) is esperado, json.dumps(entrada)[:160])
+
+    receipt = str(proyecto / "docs/.stark/receipts/x.json")
+    archivo("Write a un receipt pregunta", "Write", {"file_path": receipt, "content": "{}"}, True)
+    archivo("Edit a las exenciones de secretos pregunta", "Edit",
+            {"file_path": str(proyecto / "docs/.stark/no-secretos.txt"), "old_string": "a", "new_string": "b"}, True)
+    archivo("Write a la config de ramas pregunta", "Write",
+            {"file_path": str(proyecto / "docs/.stark/config.json"), "content": "{}"}, True)
+    doc = proyecto / "docs/requirements.md"
+    archivo("escribir un documento PENDIENTE no pregunta", "Write",
+            {"file_path": str(doc), "content": "# R\n\n> Estado: PENDIENTE\n"}, False)
+    archivo("estampar a mano el sello visible pregunta", "Edit",
+            {"file_path": str(doc), "old_string": "> Estado: PENDIENTE", "new_string": "> Aprobado por Ana — 2026-01-01"}, True)
+    doc.write_text("# R\n\n> Aprobado por Ana — 2026-01-01\n\nviejo\n")
+    archivo("reescribir un documento ya sellado, conservando su sello, no pregunta", "Write",
+            {"file_path": str(doc), "content": "# R\n\n> Aprobado por Ana — 2026-01-01\n\nnuevo\n"}, False)
+    archivo("añadir el marcador stark:no-secreto pregunta", "Edit",
+            {"file_path": str(proyecto / "cfg.py"), "old_string": 'K = "x"', "new_string": 'K = "x"  # stark:no-secreto'}, True)
+    archivo("editar una línea que YA lo tenía no pregunta", "Edit",
+            {"file_path": str(proyecto / "cfg.py"), "old_string": 'K = "x"  # stark:no-secreto',
+             "new_string": 'K = "y"  # stark:no-secreto'}, False)
+    archivo("una edición cualquiera no pregunta", "Edit",
+            {"file_path": str(proyecto / "app.py"), "old_string": "a", "new_string": "b"}, False)
+    r = run([sys.executable, str(script)], base, stdin="esto no es json")
+    cierto("entrada ilegible: el guardia calla y no rompe nada", r.returncode == 0 and not r.stdout.strip(), r.stdout + r.stderr)
+    hooks = json.loads((RAIZ / "hooks/hooks.json").read_text(encoding="utf-8"))
+    manejador = hooks["hooks"]["PreToolUse"][0]
+    cierto("hooks/hooks.json cablea el guardia a Bash, Edit y Write",
+           manejador["matcher"] == "Bash|Edit|Write" and "scripts/guardia.py" in manejador["hooks"][0]["command"])
 
 
 def copia_autonoma(base):
@@ -622,6 +848,10 @@ def main():
         candado_secretos(base)
         fugas_realistas(base)
         cadena_y_evidencia(base)
+        identidad(base)
+        ramas_de_trabajo(base)
+        verificacion_en_ci(base)
+        guardia(base)
         sha256_repo(base)
     finally:
         shutil.rmtree(base, ignore_errors=True)

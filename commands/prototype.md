@@ -10,7 +10,11 @@ El prototipo es transversal y opcional, pero ciudadano de primera (Fase 3). Dete
 - **STANDALONE** — el prototipo ES el encargo. Arranca del requirements ligero aprobado (si no existe, primero `/stark:requirements` en modo ligero — el prototipador no arranca sin requirements) y entrega un mockup desplegable para validar la idea.
 - **FASE 3 DEL FLUJO** — vienes tras un requirements aprobado. Valida la UI con el cliente ANTES de pasar a diseño.
 
-Pre-condición (ambos modos): el requirements del que partes debe estar aprobado y sellado. Verifícalo: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sello.py" verificar-doc <ruta-del-requirements>`. Si falla, detente: se aprueba y sella antes de prototipar.
+Pre-condición (ambos modos): el requirements del que partes debe estar aprobado y sellado. Verifícalo: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sello.py" verificar-doc <ruta-del-requirements>`.
+
+- **Pasa** → sigue.
+- **Falla porque nunca se selló** (no tiene receipt) → que el humano haya invocado esta fase ES su aprobación del requirements: séllalo ahora (`sellar-doc <ruta-del-requirements>`, sin `--re-sellar`), commitea documento y receipt, y sigue. Claude Code le pedirá confirmar el sellado — ese clic es su firma; si no confirma, detente.
+- **Falla por cualquier otro motivo** (el documento cambió después de aprobarse, o **cadena rota**: se aprobó sobre un documento que luego se re-aprobó) → detente: avanzar NO re-aprueba. Muéstrale el motivo; se revisa y se re-sella con `--re-sellar` solo cuando el humano pida explícitamente re-aprobarlo.
 
 Enruta al subagente: Use the prototipador-visual subagent to produce the deployable mockup.
 

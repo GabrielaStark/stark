@@ -50,7 +50,7 @@ Probablemente cambiaron requirements después de aprobar design (o viceversa) y 
 1. Vuelve a la fase que cambió primero.
 2. Vuelve a ejecutar la siguiente fase con el cambio.
 3. No edites manualmente `design.md` sin volver a validar contra `requirements.md`.
-4. Re-aprueba y re-sella cada documento que cambió: pídele a Claude que corra `sello.py sellar-doc <doc> --por "<nombre>" --re-sellar` (o hazlo tú con la copia del hook: `python3 .git/hooks/stark-sello.py sellar-doc ...`). Sin eso, el gate de la fase siguiente te va a bloquear (el receipt ya no coincide) — y con razón.
+4. Re-aprueba y re-sella cada documento que cambió: pídele a Claude que lo re-selle (`sello.py sellar-doc <doc> --re-sellar`; te pedirá confirmarlo) o hazlo tú con la copia del hook: `python3 .git/hooks/stark-sello.py sellar-doc <doc> --re-sellar`. Sin eso, el gate de la fase siguiente te va a bloquear (el receipt ya no coincide) — y con razón.
 
 **Anti-patrón:** tratar de "remendar" el `design.md` a mano para que cuadre con el nuevo requirement. Casi siempre rompe la trazabilidad.
 
@@ -59,7 +59,7 @@ Probablemente cambiaron requirements después de aprobar design (o viceversa) y 
 Es el sello RDD haciendo su trabajo: el receipt (`docs/.stark/receipts/`) guarda el hash sha256 de la versión aprobada, y el documento actual ya no coincide.
 
 1. Mira el diff del documento: ¿qué cambió y quién lo cambió?
-2. Si el cambio es legítimo, re-apruébalo con el humano y re-sella: `sello.py sellar-doc <doc> --por "<nombre>" --re-sellar` (desde el plugin, o `python3 .git/hooks/stark-sello.py ...`).
+2. Si el cambio es legítimo, re-apruébalo y re-sella: `sello.py sellar-doc <doc> --re-sellar` (desde el plugin, o `python3 .git/hooks/stark-sello.py ...`). Invocar la fase siguiente no basta aquí: avanzar solo aprueba lo que nunca se aprobó.
 3. Si nadie sabe de dónde salió el cambio, eso es un hallazgo — investiga antes de re-sellar. No re-selles "para que pase".
 
 ### "El gate me bloquea: 'cadena rota'"
@@ -71,9 +71,10 @@ El documento coincide con su sello, pero se aprobó **sobre** otro que después 
 
 ### "git me bloquea el push (código sin sellar / working tree sucio)"
 
-El hook pre-push revisa cada commit empujado y solo deja pasar código sellado (los pushes que solo tocan documentación pasan libres — aunque el candado de secretos sí los revisa, ver la entrada siguiente — y el candado se activa con el primer sello).
+El hook pre-push revisa cada commit que llega a una rama protegida — `main`, `master` y la principal del remoto — y solo deja pasar código sellado (los pushes que solo tocan documentación pasan libres — aunque el candado de secretos sí los revisa, ver la entrada siguiente — y el candado se activa con el primer sello).
 
-- Si empujas un lote validado: deja el tree limpio (commitea o descarta todo), `sello.py sellar-lote <id> --por "<nombre>"` (`<feature>-<n>` en mantenimiento; lo corre `/stark:build`, o tú con `python3 .git/hooks/stark-sello.py`), y empuja con `git push` — el tag viaja solo (`push.followTags`, lo activa `instalar-hook`); si lo desactivaste: `git push <remoto> <rama> refs/tags/stark-lote-<id>`.
+- Si es trabajo en curso que solo quieres respaldar o pasar por CI: empújalo a una rama de trabajo (cualquiera que no sea protegida) — ahí no se exige sello. Para cambiar cuáles son protegidas: `{"ramas_protegidas": ["main", "release/*"]}` en `docs/.stark/config.json` (`["*"]` = todas).
+- Si empujas un lote validado: commitea o descarta los cambios pendientes (los archivos sin trackear no bloquean el push, sí el sellado), `sello.py sellar-lote <id>` (`<feature>-<n>` en mantenimiento; lo corre `/stark:build`, o tú con `python3 .git/hooks/stark-sello.py`), y empuja con `git push` — el tag viaja solo (`push.followTags`, lo activa `instalar-hook`); si lo desactivaste: `git push <remoto> <rama> refs/tags/stark-lote-<id>`.
 - Si el bloqueo te sorprende, esa sorpresa es el punto: algo cambió después de la validación. Revalida con el humano antes de entregar.
 - `git push --no-verify` salta el candado — úsalo solo sabiendo que rompes la cadena de evidencia.
 
@@ -84,6 +85,18 @@ Es el candado de secretos del mismo hook: escanea cada commit empujado — docs 
 1. Si es una credencial real: NO basta borrarla del archivo — git no olvida. Sácala del historial (reescribe los commits aún no empujados) y **rótala**: un secreto que tocó un commit se invalida y se genera uno nuevo, que vive en una variable de entorno.
 2. Si es un falso positivo (ejemplo en docs, clave de desarrollo): añade `stark:no-secreto` como comentario en esa línea, o — si el archivo no admite comentarios o el commit ya está hecho — añade la huella del aviso a `docs/.stark/no-secretos.txt` (una por línea) y vuelve a empujar. Esa decisión es tuya: el agente no exime.
 3. El candado corre siempre, haya sellos o no, se salta las rutas de tests en sus heurísticas y prioriza precisión sobre exhaustividad: para una auditoría profunda del historial usa una herramienta dedicada (p. ej. gitleaks).
+
+### "Claude Code me pide confirmar cada sellado"
+
+Es a propósito: sellar es tu firma, y el plugin no deja que el agente la ponga por ti. Un clic por gate — y a cambio ya no hace falta escribir "apruebo": invocar la fase siguiente y confirmar es todo. Lo mismo te pregunta si el agente intenta `git push --no-verify`, crear a mano un tag `stark-lote-*`, tocar `docs/.stark/` o eximir una línea del candado de secretos. Si no reconoces lo que vas a confirmar, no confirmes.
+
+### "sello dice que la identidad de git es la de un agente"
+
+El sello queda a nombre de `git config user.name`, y en ese entorno (típico de sesiones en la nube) git está configurado con la identidad del agente. Dile a Claude tu nombre — lo pasará con `--por "Nombre Apellido"` — o configura tu identidad de git en ese clon.
+
+### "El check `sellos` falla en mi pull request"
+
+Es la verificación en el servidor (`.github/workflows/stark-sellos.yml`): el pull request trae código sin sellar o una posible credencial. Valida el lote, séllalo y empuja — el tag viaja con `git push` — o, si es una credencial, sigue la entrada de arriba. Si el plugin se actualizó y `sello.py` avisa que la copia de CI quedó atrás: `sello.py instalar-ci` y commitea.
 
 ### "Ya tenía un hook pre-push propio y stark no quiere instalarse"
 

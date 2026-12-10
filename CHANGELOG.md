@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.2.0 — menos pasos, más garantías
+
+Aprobar deja de ser un trámite de dos tiempos y pasa a ser un clic que el agente no puede dar (`sello.py` 0.5.0).
+
+- **Avanzar es aprobar.** Invocar la fase siguiente (`/stark:design`, `/stark:tasks`, `/stark:build`, el lote siguiente) aprueba lo anterior: ya no hace falta escribir "apruebo" y esperar el sellado. Solo vale para lo que nunca se aprobó — un documento sellado que cambió, o una cadena rota, sigue exigiendo re-aprobación explícita.
+- **El agente no se aprueba solo.** El plugin trae un hook de Claude Code (`hooks/hooks.json` → `scripts/guardia.py`): antes de sellar un documento o un lote, Claude Code te pide confirmación con el motivo a la vista. Ese clic es tu firma. La misma confirmación salta si el agente intenta `git push --no-verify`, cambiar `core.hooksPath`, fabricar o borrar un tag `stark-lote-*`, escribir en `docs/.stark/`, o añadir a mano `stark:no-secreto` o un `> Aprobado por`. Verificado sin interfaz (`claude -p` con Bash permitido de antemano): sin nadie que confirme, el sellado se deniega.
+- **Tu nombre sale de git.** `--por` es opcional: el sello queda a nombre de `git config user.name`. Una identidad de agente (Claude, un bot) se rechaza — en ese caso se pasa `--por` con el nombre de la persona.
+- **Ramas de trabajo libres.** El sello de lote se exige en `main`, `master` y la rama principal del remoto (y en cualquier tag de release); las demás ramas aceptan el lote en curso, para respaldarlo o correr CI antes de validar. El candado de secretos sigue aplicando en todas. Se ajusta en `docs/.stark/config.json` con `{"ramas_protegidas": [...]}` (`["*"]` = el comportamiento anterior).
+- **Verificación en el servidor.** `sello.py instalar-ci` (lo corre `/stark:init` si el remoto es GitHub) deja un workflow y una copia de la herramienta en `.github/`: cada pull request comprueba sellos y secretos con `verificar-rango`. Cubre lo que un hook local no puede — un clon sin hook, un `--no-verify`, un merge desde la web. Solo lee el repo y no descarga nada.
+- **Un archivo sin trackear ya no bloquea el push.** Al empujar cuentan los archivos versionados; al sellar sigue contando todo, porque la suite corre sobre el árbol de trabajo.
+- **Candado de secretos más silencioso, igual de estricto.** La regla antigua de "credencial literal" se integró a las heurísticas por nombre: los ejemplos de documentación (`token: 'myregistrytoken'`) y las etiquetas de interfaz dejan de disparar; una contraseña sin dígitos pero con símbolos sigue bloqueando. Medido sobre ~3 millones de líneas de código real: de 45 avisos a 13, ninguno nuevo.
+- **Suite:** de 140+ a 220+ escenarios — identidad, ramas de trabajo, verificación en CI y el guardia.
+
+Compatibilidad: receipts, tags y hooks existentes siguen valiendo; el candado de cada repo se pone al día solo y avisa del cambio de política de ramas.
+
 ## 2.1.0 — más robusto, igual de fácil
 
 Nada cambia en cómo se usa stark: mismos comandos, mismos gates. Cambia lo que el sello y el candado garantizan (`sello.py` 0.4.0).
