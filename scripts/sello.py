@@ -104,7 +104,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 SCHEMA = 2
 CANONICALIZACION = "checkbox-v2"
 CANONICALIZACIONES = ("checkbox-v1", "checkbox-v2")
@@ -1062,7 +1062,7 @@ def contenido_workflow(version: str = VERSION) -> str:
         "  sellos:\n"
         "    runs-on: ubuntu-latest\n"
         "    steps:\n"
-        "      - uses: actions/checkout@v4\n"
+        "      - uses: actions/checkout@v7\n"
         "        with:\n"
         "          fetch-depth: 0\n"
         "      - name: Sellos y secretos del pull request\n"

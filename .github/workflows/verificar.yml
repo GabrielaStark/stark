@@ -10,14 +10,17 @@ jobs:
   verificar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      # Lo mismo que hace el workflow que stark instala en los proyectos (stark-sellos.yml):
+      # traer los tags con las credenciales que deja checkout. Así cada push lo prueba en un runner real.
+      - run: git fetch --quiet --tags origin
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
       - run: python3 scripts/verificar.py
       - run: python3 scripts/test_sello.py
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - run: npm install -g @anthropic-ai/claude-code

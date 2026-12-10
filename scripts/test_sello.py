@@ -26,6 +26,7 @@ Uso: python3 scripts/test_sello.py   →   exit 0 = todo verde.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -697,6 +698,10 @@ def verificacion_en_ci(base):
     cierto("el workflow solo lee el repo y corre la copia",
            "contents: read" in flujo.read_text() and ".github/stark-sello.py verificar-rango" in flujo.read_text())
     cierto("la copia es la herramienta", copia.read_text(encoding="utf-8") == SELLO_SRC)
+    accion = re.search(r"actions/checkout@v\d+", flujo.read_text())
+    cierto("el workflow usa la versión de actions/checkout que el CI de stark prueba en cada push",
+           accion is not None and accion.group(0) in (RAIZ / ".github/workflows/verificar.yml").read_text(encoding="utf-8"),
+           accion and accion.group(0))
     commit_todo(repo, "ci: verificación de sellos")
     caso("el commit de la verificación pasa a main sin sello de lote y sin alarma de secretos",
          run(["git", "push", "-q", "origin", "main"], repo), True)

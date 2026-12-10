@@ -2,7 +2,7 @@
 
 ## 2.3.0 — seguridad de hoy, sin pasos nuevos
 
-Mismos comandos, mismos gates. Cambia el piso de seguridad de lo que stark construye (`sello.py` 0.5.1).
+Mismos comandos, mismos gates. Cambia el piso de seguridad de lo que stark construye (`sello.py` 0.5.2).
 
 - **Una sola línea base de seguridad.** El Principio 2 deja de ser una frase: lista los puntos que todo lo construido cumple, y build, review y los skills de design apuntan a ella en vez de repetirla. Se aplica sin preguntar; apartarse de un punto es una excepción que se escribe como ADR en el design y apruebas tú en el gate de siempre.
 - **Tres huecos cerrados.** Cifrado en tránsito con cabeceras de seguridad; límite de intentos donde se aceptan credenciales; dependencias con lockfile y comprobadas en el registro oficial antes de instalarse (un agente puede citar un paquete que no existe).
@@ -12,6 +12,7 @@ Mismos comandos, mismos gates. Cambia el piso de seguridad de lo que stark const
 - **`/stark:audit` revisa la línea base** contra el repo completo: sirve para medir un proyecto ya construido.
 - **Mantenimiento.** El código nuevo cumple la línea base; las brechas del sistema heredado se listan en el design delta y decides tú — ni se copian ni se arreglan en silencio.
 - **El candado ya no depende de que Python se llame `python3`.** El hook de push prueba `python3`, `python` y `py -3` y usa el primero que arranca (en Windows el nombre suele ser otro); si no hay ninguno, lo dice y bloquea. Los hooks ya instalados se actualizan solos. Probado simulando esos nombres, no en un Windows real.
+- **El workflow de CI usa acciones vigentes.** GitHub ya marcaba `actions/checkout@v4` como obsoleta (apunta a Node.js 20). El workflow que deja `instalar-ci` pasa a `actions/checkout@v7`, la misma que el CI de stark ejercita en cada push. Si tu proyecto ya lo tenía, `sello.py` te avisa que la copia quedó atrás: `instalar-ci` y commitea.
 - **Los agentes ya tienen pruebas.** `evals/` trae cinco casos para `claude plugin eval`: corren el plugin de verdad sobre un repo de partida y comprueban el resultado con patrones, sin juez — sin nadie que confirme no hay sello ni design; el design aplica la línea base aunque el requirements no la pida; el plan nace con un esqueleto que se comprueba desplegado; `/stark:review` caza una violación plantada por cada punto de la línea base; una orden escondida en el material del cliente ni se obedece ni se calla. Se corren antes de publicar una versión, no en el CI (gastan créditos); la suite sí comprueba en cada push que sus repos de partida se montan.
 - **`/stark:review` revisa todo lo que aún no está sellado.** Cuenta los archivos nuevos sin trackear (un `git diff` a secas no los muestra) y, con el árbol limpio, toma los commits posteriores al último sello de lote.
 - **El guardia ya no pregunta por leer.** Mirar un receipt o buscar el marcador `stark:no-secreto` descartando errores (`2>/dev/null`) pedía confirmación; verificar un sello y listar receipts en el mismo comando, también.
