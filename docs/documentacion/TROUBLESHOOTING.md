@@ -98,6 +98,12 @@ El sello queda a nombre de `git config user.name`, y en ese entorno (típico de 
 
 Es la verificación en el servidor (`.github/workflows/stark-sellos.yml`): el pull request trae código sin sellar o una posible credencial. Valida el lote, séllalo y empuja — el tag viaja con `git push` — o, si es una credencial, sigue la entrada de arriba. Si el plugin se actualizó y `sello.py` avisa que la copia de CI quedó atrás: `sello.py instalar-ci` y commitea.
 
+### "La entrega del esqueleto dice NO VERIFICADO, o que la plataforma no negocia el intercambio poscuántico"
+
+**NO VERIFICADO** significa que no hubo con qué comprobarlo — un `openssl` anterior a 3.5, por ejemplo, no conoce el grupo `X25519MLKEM768` —: stark no lo da por hecho. Compruébalo con un cliente actual o deja el pendiente a la vista.
+
+**No lo negocia** no es un fallo del lote: el design ya lo dejó escrito como riesgo aceptado mientras la plataforma no lo ofrezca. Si el dato lo amerita, cambia de plataforma o pon delante un proxy que sí lo negocie (protege el tramo entre el usuario y ese proxy). El resto del cifrado — TLS, cifrado en reposo, hash de contraseñas — no depende de esto.
+
 ### "Ya tenía un hook pre-push propio y stark no quiere instalarse"
 
 `instalar-hook` se rehúsa a pisar un hook ajeno o uno de stark editado a mano (a propósito; uno de stark de otra versión, el v1 incluido, sí lo actualiza solo). Intégralo a mano: copia `sello.py` del plugin junto a tu hook como `stark-sello.py` y agrega al final de tu hook la línea `python3 "$(dirname "$0")/stark-sello.py" verificar-push --remoto "$1" --url "$2" || exit 1`.

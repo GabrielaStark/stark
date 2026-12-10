@@ -21,6 +21,9 @@ delivery_strategy: vertical   # vertical (default) | layered (solo justificado)
 
 ## 3. Data Model
 
+<!-- Si hay campos sensibles, cierra con "### Criptografía": uso · algoritmo o
+protocolo · quién lo provee, y la línea de confidencialidad a largo plazo. -->
+
 ## 4. Interface Contracts
 
 ## 5. Technical Decisions (ADRs)

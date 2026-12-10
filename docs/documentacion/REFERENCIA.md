@@ -419,6 +419,7 @@ El agente `disenador-delta-mantenimiento` ejecuta 7 fases internas (similares pe
 - [ ] Cada ADR tiene consecuencias positivas **Y NEGATIVAS** (si no, la decisión no se pensó).
 - [ ] Los errores están tipados como enum ("USER_NOT_FOUND"), no descritos en prosa.
 - [ ] La tabla de Traceability está completa: cada criterio EARS aparece con su componente y su test.
+- [ ] Seguridad: si el design marca datos sensibles, trae la tabla de Criptografía. Si se aparta de la línea base del Principio 2, hay un ADR que lo dice — y su consecuencia negativa es el riesgo que aceptas al aprobar. Es lo único de seguridad que te toca revisar: lo demás se aplica solo.
 
 **Mantenimiento (adicional a lo anterior):**
 

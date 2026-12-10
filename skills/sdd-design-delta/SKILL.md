@@ -141,6 +141,7 @@ re-fundamentarla.]
 - Stack: heredado del sistema (Spring Boot 3.x + PostgreSQL 15 + React 18). Sin cambio.
 - Patrón de acceso a datos: heredado (Repository pattern via Spring Data JPA). El módulo nuevo lo respeta.
 - Error handling: heredado (`@ControllerAdvice` global con error codes tipados). El módulo nuevo se integra con él.
+- Brechas heredadas frente a la línea base de seguridad (Principio 2), en la superficie que el delta toca: [ninguna detectada | lista — decide el humano].
 
 ## 6. Critical Flows Afectados
 
@@ -253,10 +254,10 @@ Un humano debe poder leer, entender y aprobar el design completo en 20-30 minuto
 - Compatibilidad hacia atrás obligatoria: las columnas nuevas con NOT NULL deben tener DEFAULT, salvo justificación explícita.
 - Cada FK declara política de cascade.
 - Cada índice se justifica.
-- Los campos sensibles nuevos se marcan y declaran su protección, siguiendo la del sistema existente.
+- Los campos sensibles nuevos se marcan y declaran su protección: la del sistema existente si cumple la línea base (Principio 2). Un uso nuevo de criptografía (un dato sensible, un token, una firma) lleva su fila de Criptografía como en el design completo: algoritmo y quién lo provee, nunca código propio.
 
 ### Interface Contracts Delta
-- Endpoints nuevos: contrato completo (request, response, errores tipados) y quién puede llamarlos — rol y, si el recurso tiene dueño, regla de propiedad, reutilizando el mecanismo de autorización existente.
+- Endpoints nuevos: contrato completo (request, response, errores tipados) y quién puede llamarlos — rol y, si el recurso tiene dueño, regla de propiedad, reutilizando el mecanismo de autorización existente. Si aceptan credenciales, declaran su límite de intentos.
 - Endpoints extendidos: indicar QUÉ se agrega Y QUÉ se mantiene (invariante explícita en design).
 - Errores tipados como enum, integrados con el catálogo de errores existente del sistema.
 
@@ -264,6 +265,7 @@ Un humano debe poder leer, entender y aprobar el design completo en 20-30 minuto
 - Solo para decisiones nuevas. NO redecidir stack, patrones globales, etc.
 - Si una decisión nueva contradice una decisión existente del sistema, **alerta crítica al humano** — eso no es mantenimiento, es modernización parcial.
 - Cada ADR con consecuencias negativas obligatorias.
+- El código nuevo cumple la línea base de seguridad (Principio 2); apartarse es un ADR, como en el design completo. Si lo heredado que el delta toca la incumple (login sin límite de intentos, servicio por `http://`, hash débil), no se copia ni se arregla en silencio: se lista como **brecha heredada** bajo "Decisiones heredadas que se mantienen" y decide el humano — aceptarla o abrirle un feature aparte.
 - ADRs van numerados `ADR-D001`, `ADR-D002` (prefijo `D` por "delta") para diferenciar de ADRs históricos del sistema (que pueden estar como `ADR-001` en otra documentación).
 
 ### Critical Flows
@@ -389,6 +391,7 @@ graph TB
 - [ ] ADRs solo para decisiones NUEVAS del delta.
 - [ ] Cada ADR con los 4 campos y consecuencias negativas obligatorias.
 - [ ] La sección "Decisiones heredadas que se mantienen" lista lo que NO se redecidió (stack, patrones, error strategy).
+- [ ] Las brechas del sistema heredado frente a la línea base de seguridad (Principio 2), en la superficie que el delta toca, están listadas — o se declara que no se detectó ninguna.
 
 ### Tests y trazabilidad
 

@@ -114,6 +114,7 @@ Cada decisión en formato breve: **Decisión · Por qué · Consecuencias negati
 - **Decisión**: Railway como plataforma default. Server mínimo de Node con `express` + `express-basic-auth` sirviendo la carpeta estática. Credenciales por env vars (`AUTH_USER`, `AUTH_PASS`).
 - **Por qué**: el dev ya conoce y usa Railway. Basic auth resuelve privacidad de prototipos con info sensible. Setup en dashboard una vez, redeploy automático con `git push`.
 - **Consecuencia aceptada**: dependencia de cuenta Railway. Se mitiga ofreciendo alternativas (ver A5).
+- **Línea base de seguridad**: el prototipo acepta credenciales en internet, así que cumple el Principio 2 en lo que le toca — cabeceras de seguridad, límite de intentos (global: detrás de un proxy la dirección del cliente no es fiable), lockfile versionado y URL siempre `https://`. Sin dependencias nuevas.
 
 ### A-D5. Despliegue configurable
 
@@ -205,7 +206,7 @@ La estructura canónica de la carpeta vive en el skill `sdd-prototype` §2 (fuen
 | **Vercel** | Git connect | Cuenta gratis | Password protection en Pro |
 | **Cloudflare Pages** | Cloudflare Access | Dashboard | Free tier generoso |
 | **GitHub Pages** | Público por defecto | Settings → Pages | NO para info sensible |
-| **Manual** | Lo que el dev decida | — | Agente entrega solo los archivos |
+| **Manual** | Lo que el dev decida | — | Agente entrega solo los archivos; sin HTTPS no se comparte |
 
 ### Cómo se decide la plataforma
 

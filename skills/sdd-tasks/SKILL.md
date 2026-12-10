@@ -143,6 +143,8 @@ Cada tarea en `tasks.md` SIEMPRE tiene esta estructura:
 
 Tests como sub-paso son lo primero que el agente recorta cuando va apurado. Como tarea independiente, son no negociables.
 
+Los casos negativos de seguridad salen del design: cada regla de acceso y cada límite de intentos declarados ahí llevan su caso de error en una tarea de tests (`intentos agotados → 429`).
+
 ## 4. Estructura del archivo
 
 El agrupamiento de headers depende de `delivery_strategy`. El **default es `vertical`**.
@@ -160,6 +162,8 @@ El agrupamiento de headers depende de `delivery_strategy`. El **default es `vert
   - Fundación mínima desplegable: el sistema arranca, se despliega y atraviesa todas las capas con un end-to-end mínimo real.
   - Solo lo imprescindible para que exista algo desplegable. NO mete features completas.
   - Incluye `.gitignore` con `.env` y un `.env.example` solo con nombres de variables: ningún secreto nace versionado.
+  - Deja el lockfile de dependencias versionado y el despliegue instalando desde él.
+  - Criterio de hecho: el esqueleto desplegado atraviesa todas las capas. Si se sirve por red: responde por `https://` con las cabeceras de seguridad de la línea base (Principio 2), y `http://` redirige a `https://` o no responde. Si el design declara confidencialidad a largo plazo: se comprueba el intercambio de claves híbrido poscuántico con un cliente TLS que solo ofrezca ese grupo (p. ej. `openssl s_client -groups X25519MLKEM768`, que exige OpenSSL 3.5+). La salida de cada comprobación va en la entrega del lote; lo que no se pudo comprobar se reporta NO VERIFICADO, nunca como hecho.
   - _Requirements: -_
 
 ## Slice 1: [nombre de la feature]
@@ -359,6 +363,7 @@ Un lote = una revisión humana = los `[x]` que el humano marca. Sin atajos. La d
 ### Tests
 
 - [ ] Hay tareas de tests INDEPENDIENTES, no como sub-pasos.
+- [ ] Cada regla de acceso y cada límite de intentos del design tiene su caso negativo en una tarea de tests.
 - [ ] Hay al menos una tarea de tests E2E al final que cubre el flujo integrador.
 
 ### Disciplina

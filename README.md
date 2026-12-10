@@ -281,6 +281,7 @@ entrevistas               codigo                       mantenimiento
 4. **Trazabilidad bidireccional.** Cada línea de código se justifica en una tarea → decisión de design → criterio EARS → historia de usuario.
 5. **Nada gana su lugar por defecto.** Lo especulativo no se construye; lo que no aporta se recorta (escalera YAGNI, ver Principios).
 6. **(Mantenimiento)** El Regression Shield va primero, la No-Regression Validation va última. Ambas son obligatorias. El Shield blinda solo invariantes `confirmada` e `inferida`; lo `en-duda` exige decisión explícita, nunca blindaje silencioso.
+7. **La seguridad no se pide: viene puesta.** Los agentes aplican la línea base del [Principio 2](docs/documentacion/PRINCIPIOS.md) — acceso, tránsito cifrado, criptografía de plataforma, dependencias comprobadas — sin que lo pidas, y `/stark:review` y `/stark:audit` la revisan. Apartarse de un punto es una excepción escrita como ADR en el design, que apruebas tú. Los límites, dichos de frente: es una regla que siguen agentes, no un candado mecánico como el de sellos; y stark no ve tu servidor — lo desplegado se comprueba en el Walking Skeleton, y lo que no se pudo comprobar se reporta como no verificado.
 
 ### Líneas que stark no cruza
 

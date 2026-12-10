@@ -118,6 +118,18 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Cabeceras de seguridad (línea base, Principio 2).
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({
+    'Strict-Transport-Security': 'max-age=31536000',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "frame-ancestors 'none'",
+  });
+  next();
+});
+
 const { AUTH_USER, AUTH_PASS } = process.env;
 if (!AUTH_USER || !AUTH_PASS) {
   if (process.env.PROTO_LOCAL === '1') {
@@ -127,7 +139,24 @@ if (!AUTH_USER || !AUTH_PASS) {
     process.exit(1);
   }
 } else {
-  app.use(basicAuth({ users: { [AUTH_USER]: AUTH_PASS }, challenge: true, realm: 'Prototipo' }));
+  // Límite de intentos: tras MAX_FALLOS credenciales incorrectas en la ventana,
+  // el prototipo responde 429 a todos hasta que la ventana pase.
+  const MAX_FALLOS = 10;
+  const VENTANA_MS = 15 * 60 * 1000;
+  let fallos = [];
+  app.use((req, res, next) => {
+    const desde = Date.now() - VENTANA_MS;
+    fallos = fallos.filter((t) => t > desde);
+    if (fallos.length < MAX_FALLOS) return next();
+    res.status(429).set('Retry-After', String(VENTANA_MS / 1000)).send('Demasiados intentos fallidos. Espera unos minutos.');
+  });
+  app.use(basicAuth({
+    users: { [AUTH_USER]: AUTH_PASS },
+    challenge: true,
+    realm: 'Prototipo',
+    // Solo cuenta como fallo una credencial presentada e incorrecta, no el primer aviso del navegador.
+    unauthorizedResponse: (req) => { if (req.auth) fallos.push(Date.now()); return ''; },
+  }));
 }
 
 app.use(express.static(path.join(__dirname, 'public')));
@@ -158,7 +187,9 @@ Y `package.json`:
 
 - Credenciales SIEMPRE por env vars (`AUTH_USER`, `AUTH_PASS`). **Sin credenciales configuradas el server NO arranca** — los defaults públicos tipo `cliente`/`cambiame` están prohibidos. `PROTO_LOCAL=1` permite correr sin auth ÚNICAMENTE en tu máquina, nunca desplegado.
 - Sirve **exclusivamente `public/`** — nunca `__dirname` completo: `context/`, los validation-logs y `DEPLOY.md` no deben ser alcanzables por URL.
-- Sin lógica adicional. NO endpoints, NO API, NO base de datos.
+- Cumple la línea base de seguridad (Principio 2) en lo que le toca: las cabeceras y el límite de intentos del molde se copian tal cual. El límite es global a propósito: no depende de la dirección del cliente, que detrás de un proxy no es fiable.
+- `package-lock.json` se versiona junto al `package.json`: genéralo con `npm install --package-lock-only`. Si no hay npm o red, dilo en la entrega en vez de omitirlo.
+- Sin lógica adicional a la del molde. NO endpoints, NO API, NO base de datos.
 - Sin variables sensibles hardcodeadas en código. Si aparece una, FALLO.
 
 ## 5. Reglas del DEPLOY.md
@@ -190,7 +221,7 @@ Trade-offs de auth y setup por plataforma: `${CLAUDE_PLUGIN_ROOT}/docs/documenta
 
 ## Credenciales para el cliente
 
-URL: [se llena después del primer deploy]
+URL: [`https://...` — se llena después del primer deploy]
 Usuario: [valor de AUTH_USER]
 Contraseña: [valor de AUTH_PASS — NUNCA commitear en este archivo]
 ```
@@ -198,6 +229,7 @@ Contraseña: [valor de AUTH_PASS — NUNCA commitear en este archivo]
 Reglas:
 
 - **NUNCA** escribir credenciales reales en `DEPLOY.md`. Solo placeholders y referencias a env vars.
+- La URL que se entrega al cliente es SIEMPRE `https://`. Basic auth sobre `http://` manda usuario y contraseña legibles en cada petición: si la plataforma no da HTTPS (despliegue manual), el prototipo se pone detrás de un proxy con TLS antes de compartirlo.
 - La sección "Setup" debe estar adaptada a la plataforma elegida — no genérica.
 - La sección "Redeploy" debe ser ejecutable por un humano sin investigación extra.
 
@@ -424,7 +456,8 @@ Antes de declarar una iteración del prototipo lista para mostrar al cliente, ej
 ### Server / Auth (si aplica)
 
 - [ ] `server.js` usa env vars para credenciales, sin hardcoded
-- [ ] `package.json` solo declara `express` + `express-basic-auth`
+- [ ] `server.js` conserva las cabeceras de seguridad y el límite de intentos del molde
+- [ ] `package.json` solo declara `express` + `express-basic-auth`, y existe `package-lock.json` (o la entrega dice por qué no)
 - [ ] No hay endpoints, no hay APIs, no hay BD
 
 ### DEPLOY.md
@@ -433,6 +466,7 @@ Antes de declarar una iteración del prototipo lista para mostrar al cliente, ej
 - [ ] Sección "Redeploy (cada iteración)" ejecutable sin investigación extra
 - [ ] Sección de alternativas presente (referencia a DECISIONES §A5)
 - [ ] NO contiene credenciales reales, solo placeholders
+- [ ] La URL para el cliente es `https://`
 
 ### validation-log
 

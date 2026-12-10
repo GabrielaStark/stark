@@ -87,8 +87,9 @@ el diff. Reglas verificables, no deseos ("código limpio" no es una regla). -->
 
 ## 6. Seguridad (endurecimientos específicos del proyecto)
 
-<!-- El Principio 2 ya obliga lo básico. Aquí solo lo específico de este
-dominio: qué datos son sensibles y cómo se tratan. -->
+<!-- La línea base de seguridad (Principio 2) se aplica sola: no se repite
+aquí. Esta sección solo ENDURECE para este dominio: qué datos son sensibles y
+qué se les exige de más. Relajar un punto no va aquí: es un ADR en el design. -->
 
 - Secretos: solo env vars / [gestor]. Nunca en código, logs ni fixtures.
 - Datos sensibles del dominio: [cuáles — ej. RFC, salarios] → [cómo se protegen — ej. nunca en logs, cifrados en reposo]

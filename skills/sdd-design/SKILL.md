@@ -67,6 +67,18 @@ nombre_entidad (
 )
 ```
 
+### Criptografía
+
+[SOLO si hay campos sensibles. Una fila por uso real.]
+
+| Uso         | Algoritmo o protocolo | Quién lo provee |
+| ----------- | --------------------- | --------------- |
+| En tránsito | TLS 1.3               | ...             |
+| En reposo   | AES-256               | ...             |
+| Contraseñas | argon2id              | ...             |
+
+Confidencialidad a largo plazo: [sí — qué datos | no — por qué]
+
 ## 4. Interface Contracts
 
 [Para cada interacción entre componentes: signatura exacta. APIs REST
@@ -153,18 +165,22 @@ Un humano (cliente técnico, revisor, tú misma) debe poder leer, entender y apr
 - Cada FK declara su política de cascade (ON DELETE CASCADE/RESTRICT/SET NULL).
 - Índices se justifican (un comentario al lado del índice diciendo POR QUÉ existe).
 - Constraints de negocio se codifican en el schema cuando es posible (CHECK, UNIQUE partial, etc.), no se dejan para la lógica de aplicación.
-- Los campos sensibles (personales, financieros, salud, credenciales) se marcan como tales y declaran su protección: hash dedicado para contraseñas, cifrado o enmascarado donde aplique, y nunca en logs.
+- Los campos sensibles (personales, financieros, salud, credenciales) se marcan como tales; su protección es la de la línea base (Principio 2).
+- Si hay campos sensibles, la sección cierra con la tabla **Criptografía**: una fila por uso real (en tránsito, en reposo, contraseñas, firmas o tokens) con su algoritmo o protocolo y quién lo provee — la plataforma o una librería mantenida, nunca código propio. Por defecto: TLS 1.3 en tránsito, el cifrado en reposo de la plataforma (AES-256 es lo habitual) y hash dedicado en contraseñas. Una fila que incumple la línea base (sin cifrar, algoritmo retirado, código propio) solo vale con su ADR.
+- Bajo la tabla, una línea declara si algún dato debe seguir confidencial por años — datos personales, de salud, financieros o de gobierno: sí, salvo razón escrita. Si es sí, el intercambio de claves en tránsito es híbrido poscuántico (hoy `X25519MLKEM768`) cuando la plataforma lo negocia. El design no lo promete: lo deja a comprobar contra lo desplegado y, si la plataforma no lo negocia, como riesgo aceptado que se reporta en la entrega del lote.
 
 ### Interface Contracts
 - Errores **tipados como enum** (`"USER_NOT_FOUND"`, `"FIELD_REQUIRED"`), NUNCA strings libres ni "el sistema devuelve un error de validación".
 - Cada endpoint/función declara TODOS los códigos de respuesta posibles.
 - Tipos son específicos (`uuid`, `ISO8601`, `integer >= 0`), no genéricos (`string`, `number`).
 - Cada endpoint declara quién puede llamarlo: sin sesión, o qué rol — y, si opera sobre un recurso con dueño, la regla de propiedad ("solo el dueño o ADMIN"). "Autenticado" a secas no basta.
+- Todo endpoint que acepta credenciales o códigos (login, recuperación de contraseña, verificación) declara su límite de intentos — umbral y ventana (por defecto los del Principio 2) y respuesta tipada (`429 TOO_MANY_ATTEMPTS`) — o qué proveedor de identidad lo aplica.
 
 ### ADRs
 - Formato obligatorio: Decisión / Contexto / Consecuencias (+) y (-).
 - Las consecuencias negativas son OBLIGATORIAS. Si no tiene trade-offs, no es una decisión real.
 - ADRs solo para decisiones **no obvias**. Elegir HTTPS no es un ADR. Elegir SQLite sobre PostgreSQL sí.
+- Apartarse de la línea base de seguridad (Principio 2) SIEMPRE es un ADR: es la única forma válida de una excepción, y su consecuencia negativa es el riesgo que el humano acepta al aprobar. Sin ADR, el design se compromete a la línea base completa.
 
 ### Critical Flows
 - Solo flujos donde el orden y los actores importan: pagos, autenticación, sincronización, transacciones distribuidas, máquinas de estado.
@@ -257,18 +273,20 @@ Antes de declarar `design.md` terminado, ejecutar mentalmente cada chequeo. Si C
 - [ ] Cada entidad con campos, tipos, constraints.
 - [ ] Cada FK con política de cascade declarada.
 - [ ] Cada índice tiene justificación.
-- [ ] Los campos sensibles están marcados y declaran su protección.
+- [ ] Los campos sensibles están marcados; si hay alguno, existe la tabla Criptografía (sin código propio ni algoritmos retirados) con su línea de confidencialidad a largo plazo.
 
 ### Interface Contracts
 - [ ] Todas las APIs externas/internas con firma completa.
 - [ ] Errores tipados como enum, nunca strings libres ni descripciones.
 - [ ] Todos los códigos de respuesta posibles declarados.
 - [ ] Cada endpoint declara acceso (sin sesión / rol) y, si el recurso tiene dueño, la regla de propiedad.
+- [ ] Todo endpoint que acepta credenciales declara su límite de intentos (o el proveedor que lo aplica).
 
 ### ADRs
 - [ ] Cada ADR tiene los 4 campos (Decisión, Contexto, Consecuencias + y -).
 - [ ] Ningún ADR carece de consecuencias negativas.
 - [ ] Hay ADRs para todas las decisiones no obvias del proyecto.
+- [ ] Toda excepción a la línea base de seguridad (Principio 2) tiene su ADR; sin ADR, nada en el design la contradice.
 
 ### Critical Flows
 - [ ] Hay diagramas de secuencia para los flujos críticos.
@@ -282,7 +300,7 @@ Antes de declarar `design.md` terminado, ejecutar mentalmente cada chequeo. Si C
 ### Testing Strategy
 - [ ] Cada criterio EARS del requirements.md es testeable.
 - [ ] Niveles de testing claros (unit/integration/E2E).
-- [ ] Cada regla de acceso tiene al menos un test negativo (sin sesión, rol equivocado, recurso ajeno).
+- [ ] Cada regla de acceso tiene al menos un test negativo (sin sesión, rol equivocado, recurso ajeno); cada límite de intentos, uno que lo agota.
 
 ### Traceability
 - [ ] Existe la tabla de trazabilidad.

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.3.0 — seguridad de hoy, sin pasos nuevos
+
+Mismos comandos, mismos gates. Cambia el piso de seguridad de lo que stark construye (`sello.py` sigue en 0.5.0).
+
+- **Una sola línea base de seguridad.** El Principio 2 deja de ser una frase: lista los puntos que todo lo construido cumple, y build, review y los skills de design apuntan a ella en vez de repetirla. Se aplica sin preguntar; apartarse de un punto es una excepción que se escribe como ADR en el design y apruebas tú en el gate de siempre.
+- **Tres huecos cerrados.** Cifrado en tránsito con cabeceras de seguridad; límite de intentos donde se aceptan credenciales; dependencias con lockfile y comprobadas en el registro oficial antes de instalarse (un agente puede citar un paquete que no existe).
+- **Criptografía inventariada.** Si el design marca campos sensibles, el modelo de datos cierra con una tabla: cada uso, su algoritmo y quién lo provee — la plataforma o una librería mantenida, nunca código propio. Si el dato debe seguir confidencial por años, pide intercambio de claves híbrido poscuántico cuando la plataforma lo negocia; si no lo negocia, queda escrito como riesgo aceptado.
+- **Evidencia, no declaración.** El Walking Skeleton no está hecho hasta que lo desplegado responde por `https://` con sus cabeceras; la salida de la comprobación va en la entrega del lote, y lo que no se pudo comprobar se reporta NO VERIFICADO. Es criterio de hecho del esqueleto, no una tarea ni un gate más.
+- **El prototipo también cumple.** El `server.js` del molde suma cabeceras de seguridad y un límite de intentos (10 fallos en 15 minutos), versiona su `package-lock.json`, y la URL del cliente es siempre `https://`.
+- **`/stark:audit` revisa la línea base** contra el repo completo: sirve para medir un proyecto ya construido.
+- **Mantenimiento.** El código nuevo cumple la línea base; las brechas del sistema heredado se listan en el design delta y decides tú — ni se copian ni se arreglan en silencio.
+
+El límite, dicho de frente: stark no ve tu servidor. Lo poscuántico depende de lo que corre ahí: el design lo deja escrito y solo la comprobación del esqueleto lo vuelve un hecho.
+
+Compatibilidad: nada que migrar. Un design ya aprobado sigue valiendo: lo que calla se construye con los valores por defecto de la línea base y se nombra en la entrega.
+
 ## 2.2.0 — menos pasos, más garantías
 
 Aprobar deja de ser un trámite de dos tiempos y pasa a ser un clic que el agente no puede dar (`sello.py` 0.5.0).
