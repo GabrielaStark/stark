@@ -786,6 +786,8 @@ def guardia(base):
     bash("añadir el marcador por shell pregunta", "sed -i 's/$/ # stark:no-secreto/' cfg.py", True)
     bash("un push sin candado lanzado tras un proceso en segundo plano también pregunta",
          "sleep 1 & git push --no-verify origin main", True)
+    bash("…y con el flag después de una redirección", "git push origin main 2>&1 --no-verify | tail -3", True)
+    bash("un push normal con la salida redirigida no pregunta", "git push -u origin main 2>&1 | tail -3", False)
 
     # Las otras dos herramientas que corren comandos: PowerShell (Windows) y Monitor.
     def shell(desc, herramienta, comando, esperado):

@@ -64,6 +64,7 @@ INOCUO_RE = re.compile(
     r"|\b(?:python[\d.]*|py)\s[^|;&\n>]*?\sverificar-(?:doc|push|rango)\b[^|;&\n>]*"
 )
 SEPARADOR_RE = re.compile(r"&&|\|\||[;|&\n]")
+REDIRECCION_RE = re.compile(r"\d*>&\d*-?|&>>?")  # 2>&1, >&2, &>: no separan comandos
 GIT_CON_VALOR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 TAG_SOLO_LECTURA = ("-l", "--list", "-n", "--contains", "--no-contains", "--points-at", "--merged", "--no-merged",
                     "--format", "--sort", "-v", "--verify")
@@ -138,7 +139,7 @@ def revisa_sellado(comando: str) -> None:
 
 
 def revisa_git(comando: str, en_stark: bool) -> None:
-    for tramo in SEPARADOR_RE.split(comando):
+    for tramo in SEPARADOR_RE.split(REDIRECCION_RE.sub(" ", comando)):
         p = palabras(tramo)
         while p and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", p[0]):  # VAR=valor al inicio
             p = p[1:]
