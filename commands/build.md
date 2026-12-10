@@ -16,7 +16,7 @@ Vas a ejecutar UN lote. La unidad de ejecución es siempre un lote:
 Pre-condición: `tasks.md` debe estar aprobado. Verifícalo: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sello.py" verificar-doc <ruta-del-tasks>`. En **ruta corta** de mantenimiento no hay `tasks.md`: las tasks viven dentro del documento único — verifica ese: `verificar-doc docs/features/<slug>/requirements.md`.
 
 - **Pasa** → sigue.
-- **Falla porque nunca se selló** (no tiene receipt) → que el humano haya invocado esta fase ES su aprobación del plan: séllalo ahora (`sellar-doc <ruta-del-tasks>`, sin `--re-sellar`), commitea documento y receipt, y sigue. Claude Code le pedirá confirmar el sellado — ese clic es su firma; si no confirma, detente.
+- **Falla porque nunca se selló** (no tiene receipt) → que el humano haya invocado esta fase ES su aprobación del plan: séllalo ahora (`sellar-doc <ruta-del-tasks>` — en ruta corta, el documento único —, sin `--re-sellar`), commitea documento y receipt, y sigue. Claude Code le pedirá confirmar el sellado — ese clic es su firma; si no confirma, detente.
 - **Falla por cualquier otro motivo** (el documento cambió después de aprobarse, o **cadena rota**: se aprobó sobre un documento que luego se re-aprobó) → detente: avanzar NO re-aprueba. Muéstrale el motivo; se revisa y se re-sella con `--re-sellar` solo cuando el humano pida explícitamente re-aprobarlo.
 
 La primera vez en el repo, instala también el candado de push: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sello.py" instalar-hook`.
