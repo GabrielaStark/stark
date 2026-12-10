@@ -19,6 +19,8 @@ Mismos comandos, mismos gates. Cambia el piso de seguridad de lo que stark const
 - **El guardia también vigila PowerShell.** En Windows, Claude Code puede correr comandos con su herramienta PowerShell en vez de Bash y, según su documentación, un hook que solo mira Bash ahí no se dispara: el sellado no habría pedido confirmación. El hook del plugin ahora nombra las tres herramientas que corren comandos (Bash, PowerShell, Monitor), y el guardia entiende las rutas con `\` y los comandos de escritura de PowerShell. Monitor ya quedaba cubierto — Claude Code lo pasa por los hooks de Bash, medido en una sesión real —; PowerShell está probado en la suite, no en un Windows real.
 - **El guardia no se salta ni se apaga en silencio.** En el modo de Claude Code que salta permisos nadie vería la pregunta: ahí el guardia niega en vez de preguntar, y sellar queda para tu terminal. Apagar los hooks (`disableAllHooks`) desde un proyecto stark también pide tu confirmación.
 
+- **Cuánto cuesta, medido.** El README trae el costo de un feature completo y de un cambio por ruta corta, y la palanca que más lo mueve: el modelo de la sesión que construye.
+
 **Suite:** de 220+ a 270+ escenarios — hook portable, guardia por modo de permisos y por herramienta, y repos de partida de los evals.
 
 El límite, dicho de frente: stark no ve tu servidor. Lo poscuántico depende de lo que corre ahí: el design lo deja escrito y solo la comprobación del esqueleto lo vuelve un hecho.
