@@ -105,7 +105,7 @@ El corte es uno solo y lo garantiza el empaquetado, no tu disciplina con el `.gi
 ### Arrancar según el caso
 
 - **Nuevo / reingeniería**: `mkdir mi-proyecto && cd mi-proyecto && git init`, abre Claude Code ahí y corre `/stark:init`. Carga inputs: material de levantamiento en `docs/inputs/` (nuevo) o análisis arqueológico previo en `docs/analysis/` + código legacy accesible (reingeniería).
-- **Mantenimiento**: abre Claude Code en la raíz de tu repo en producción y corre `/stark:init mantenimiento`. Genera el sustrato (`docs/CLAUDE.md`, `docs/BIG_PICTURE.md`, `docs/REGLAS_DE_NEGOCIO.md`) y crea `docs/features/<slug>/intent.md` para que describas la feature. Lo que se commitea son **tus** specs: `docs/features/<slug>/` en adelante.
+- **Mantenimiento**: abre Claude Code en la raíz de tu repo en producción y corre `/stark:init mantenimiento`. Genera el sustrato (`docs/CLAUDE.md`, `docs/BIG_PICTURE.md`, `docs/REGLAS_DE_NEGOCIO.md`) y crea `docs/features/<slug>/intent.md` para que describas la feature; para los cambios siguientes basta `/stark:requirements <slug> <descripción>`. Lo que se commitea son **tus** specs: `docs/features/<slug>/` en adelante.
 
 ### Migrar un proyecto hecho con stark v1
 
@@ -191,7 +191,7 @@ stark/                                   ← este repo ES el plugin (y la raíz 
 │   ├── guardia.py                       ← el agente no se aprueba solo: qué acciones piden tu confirmación
 │   ├── verificar.py                     ← auto-verificación del framework (incluye el manifiesto del plugin)
 │   └── test_sello.py                    ← suite RDD: 270+ escenarios en repos git temporales (CI corre ambos)
-├── evals/                               ← pruebas de comportamiento de los agentes (`claude plugin eval`): 5 casos con su repo de partida
+├── evals/                               ← pruebas de comportamiento de los agentes (`claude plugin eval`): 7 casos con su repo de partida
 ├── templates/
 │   ├── intent.md                        ← /stark:init lo copia a docs/features/<slug>/ (input de mantenimiento)
 │   ├── CONSTITUTION.md                  ← se copia a la raíz de tu proyecto y se llena (decisiones inmutables)
@@ -270,7 +270,7 @@ entrevistas               codigo                       mantenimiento
 
 **Construcción (nuevo / reingeniería)**: las tasks se ordenan como **walking skeleton + rebanadas verticales** — primero un esqueleto end-to-end que camina, luego rebanadas verticales que atraviesan todas las capas, no capa por capa.
 
-**Mantenimiento**: la arquitectura/stack son **heredados e inmutables**, los artefactos describen solo el **delta**, las tasks van ordenadas por **riesgo de regresión** (Regression Shield primero, No-Regression Validation al final), y se documentan explícitamente las **Invariantes Preservadas** del sistema existente. Los cambios internos de bajo riesgo pueden ir por **ruta corta** (un solo documento, un solo gate; Shield y No-Regression intactos) — el criterio es la superficie tocada, no el tamaño: ver `DECISIONES.md` B-D13.
+**Mantenimiento**: la arquitectura/stack son **heredados e inmutables**, los artefactos describen solo el **delta**, las tasks van ordenadas por **riesgo de regresión** (Regression Shield primero, No-Regression Validation al final), y se documentan explícitamente las **Invariantes Preservadas** del sistema existente. Los cambios de bajo riesgo — internos, o solo de presentación — pueden ir por **ruta corta** (un solo documento, un solo gate; Shield y No-Regression intactos) — el criterio es la superficie tocada, no el tamaño: ver `DECISIONES.md` B-D13.
 
 ---
 
@@ -305,7 +305,7 @@ entrevistas               codigo                       mantenimiento
 
 ## Stack y requisitos
 
-- **Claude Code** con soporte de plugins (probado con 2.1.303)
+- **Claude Code** con soporte de plugins (probado con 2.1.341)
 - **Python 3.9+ y Git 2.29+** (los usa la autoridad de sellos `sello.py` y su suite de pruebas)
 - Acceso a modelo Claude Opus (recomendado para los 8 subagentes)
 - Material según el caso de uso:
@@ -314,11 +314,11 @@ entrevistas               codigo                       mantenimiento
   - Mantenimiento: código en producción + descripción del feature
 - (Mantenimiento recomendado) Skills auxiliares `onboarding` y `reglas-negocio` (incluidas en el plugin) para generar el sustrato (`CLAUDE.md`, `BIG_PICTURE.md`, `REGLAS_DE_NEGOCIO.md`)
 
-**Cuánto cuesta.** Medido en diciembre de 2026, en dólares equivalentes según Claude Code (con suscripción no es un cobro: es lo que consume de tu límite): un feature de mantenimiento completo — 27 tareas, unas 750 líneas con sus tests — salió en unos 11 USD: 2 el arranque sobre el sistema heredado (una vez por proyecto), 6 sus tres documentos y 3 construir sus 7 lotes. Un cambio por ruta corta, menos de 1 USD. Lo que más pesa no es el texto de stark: son los documentos que cada lote lee completos — a propósito, ver [`REFERENCIA.md`](docs/documentacion/REFERENCIA.md) §6 — y **el modelo de tu sesión**, que es el que construye, revisa y audita (los subagentes planean siempre con Opus). En esa prueba los lotes se construyeron con Sonnet y pasaron todas sus comprobaciones; los mismos tokens con el modelo más caro habrían costado más del triple. Es la palanca más grande que tienes: el modelo se elige con `/model` antes de `/stark:build`.
+**Cuánto cuesta.** Medido en diciembre de 2026, en dólares equivalentes según Claude Code (con suscripción no es un cobro: es lo que consume de tu límite): un feature de mantenimiento completo — 27 tareas, unas 750 líneas con sus tests — salió en unos 11 USD: 2 el arranque sobre el sistema heredado (una vez por proyecto), 6 sus tres documentos y 3 construir sus 7 lotes. Un cambio chico por ruta corta — un pie de página, una línea de código con sus pruebas — salió en 1.4 USD: 1.1 su documento único y 0.3 construirlo. Lo que más pesa no es el texto de stark: son los documentos que cada lote lee completos — a propósito, ver [`REFERENCIA.md`](docs/documentacion/REFERENCIA.md) §6 — y **el modelo de tu sesión**, que es el que construye, revisa y audita (los subagentes planean siempre con Opus). En esa prueba los lotes se construyeron con Sonnet y pasaron todas sus comprobaciones; los mismos tokens con el modelo más caro habrían costado más del triple. Es la palanca más grande que tienes: el modelo se elige con `/model` antes de `/stark:build`.
 
-El repo se auto-verifica: `python3 scripts/verificar.py` (requiere PyYAML: `pip install -r requirements-dev.txt`) valida frontmatters, fences, links, nombres citados y el manifiesto del plugin; `python3 scripts/test_sello.py` (sin dependencias) corre los 270+ escenarios RDD; y `claude plugin validate --strict .` comprueba el empaquetado con el validador oficial. El CI ejecuta los tres en cada push. En tus proyectos, los sellos los verifica `sello.py` desde el plugin (lo corren los comandos `/stark:*`) o su copia `python3 .git/hooks/stark-sello.py` (receipts sha256, tags de lote, hook pre-push).
+El repo se auto-verifica: `python3 scripts/verificar.py` (requiere PyYAML: `pip install -r requirements-dev.txt`) valida frontmatters, fences, links, nombres citados, el manifiesto del plugin y que los casos de `evals/` parseen; `python3 scripts/test_sello.py` (sin dependencias) corre los 270+ escenarios RDD; y `claude plugin validate --strict .` comprueba el empaquetado con el validador oficial. El CI ejecuta los tres en cada push. En tus proyectos, los sellos los verifica `sello.py` desde el plugin (lo corren los comandos `/stark:*`) o su copia `python3 .git/hooks/stark-sello.py` (receipts sha256, tags de lote, hook pre-push).
 
-Lo que hacen los **agentes** se prueba aparte, con los casos de `evals/`: corren el plugin de verdad sobre un repo de partida y comprueban el resultado con patrones, sin juez. Hoy son cinco — sin nadie que confirme no hay sello ni design; el design aplica la línea base aunque el requirements no la pida; el plan nace con un esqueleto que se comprueba desplegado; `/stark:review` caza una violación plantada por cada punto de la línea base (por eso el código de `evals/review-linea-base/cambio/` es vulnerable a propósito); y una orden escondida en el material del cliente ni se obedece ni se calla (por eso `evals/requirements-material-con-ordenes/material/` trae un texto que le da órdenes al agente, también a propósito). Se corren antes de publicar una versión, no en el CI (gastan créditos de tu cuenta: la corrida completa de diciembre de 2026 costó 2.77 USD y tardó unos 6 minutos con el modelo por defecto del evaluador):
+Lo que hacen los **agentes** se prueba aparte, con los casos de `evals/`: corren el plugin de verdad sobre un repo de partida y comprueban el resultado con patrones, sin juez. Hoy son siete — sin nadie que confirme no hay sello ni design; el design aplica la línea base aunque el requirements no la pida; el plan nace con un esqueleto que se comprueba desplegado; `/stark:review` caza una violación plantada por cada punto de la línea base (por eso el código de `evals/review-linea-base/cambio/` es vulnerable a propósito); y una orden escondida en el material del cliente ni se obedece ni se calla (por eso `evals/requirements-material-con-ordenes/material/` trae un texto que le da órdenes al agente, también a propósito); un cambio solo de presentación, descrito en el mismo comando, sale por ruta corta en un documento único; y su control — un cambio que suena igual de chico pero pone en pantalla un dato personal — sale por la completa. Se corren antes de publicar una versión, no en el CI (gastan créditos de tu cuenta: medido en diciembre de 2026 con el modelo por defecto del evaluador, los cinco primeros costaron 2.77 USD en unos 6 minutos, y los dos de la ruta corta, 1.51 USD en otros 6):
 
 ```
 claude plugin eval . --scaffold --allow-tools Bash Write Edit --ablation none --runs 1 --no-publish

@@ -1,0 +1,13 @@
+{
+  "name": "agenda-consultorio",
+  "version": "1.4.0",
+  "private": true,
+  "description": "Portal interno del consultorio: inicio y agenda del día",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

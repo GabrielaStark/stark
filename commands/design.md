@@ -13,6 +13,8 @@ Pre-condición: el requirements de esta fase debe estar aprobado. Verifícalo: `
 
 Si el requirements vigente fue LIGERO (modo prototipo), tampoco basta: complétalo a full con `/stark:requirements`, re-apruébalo y re-séllalo antes de diseñar — una spec deliberadamente incompleta no pasa a construcción.
 
+Si el requirements va por **ruta corta** (`> Ruta: corta`), esta fase no aplica — el documento único ya trae el encaje de diseño y las tasks: dilo y detente; el siguiente paso es `/stark:build <slug>`. Subir la ruta a completa se pide en el gate de requirements.
+
 Enruta según el caso de uso:
 
 - NUEVO / REINGENIERÍA → Use the disenador-arquitecto subagent to produce `docs/design.md`.

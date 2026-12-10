@@ -15,6 +15,9 @@ Valida todo lo verificable por máquina en el repo:
   7. El hook del plugin (hooks/hooks.json): parsea, vigila lo que corre
      comandos (Bash, PowerShell, Monitor) y Edit/Write, y cada comando
      apunta a un script que existe, con la ruta entre comillas.
+  8. Los casos de `claude plugin eval` (evals/): case.yaml, prompt.md y cada
+     grader parsean. Un frontmatter roto deja el caso fuera de la corrida
+     sin que nada más lo note.
 
 Uso: python3 scripts/verificar.py   →   exit 0 = verde.
 """
@@ -232,6 +235,36 @@ def verifica_hooks():
                     error(f"hooks/hooks.json: el script '{s}' no existe")
 
 
+def verifica_evals():
+    def frontmatter(p, clave):
+        rel = p.relative_to(RAIZ)
+        m = re.match(r"---\n(.*?)\n---(\n|$)", p.read_text(encoding="utf-8"), re.S)
+        if not m:
+            error(f"{rel}: sin frontmatter YAML")
+            return
+        try:
+            fm = yaml.safe_load(m.group(1))
+        except yaml.YAMLError as e:
+            error(f"{rel}: YAML inválido — {str(e).splitlines()[0]} (¿un «: » sin comillas?)")
+            return
+        if not isinstance(fm, dict) or clave not in fm:
+            error(f"{rel}: frontmatter sin {clave}")
+
+    for caso in sorted(p.parent for p in (RAIZ / "evals").glob("*/prompt.md")):
+        frontmatter(caso / "prompt.md", "description")
+        for grader in sorted((caso / "graders").glob("*.md")):
+            frontmatter(grader, "type")
+        yml = caso / "case.yaml"
+        if yml.is_file():
+            try:
+                nombre = (yaml.safe_load(yml.read_text(encoding="utf-8")) or {}).get("name")
+            except yaml.YAMLError as e:
+                error(f"{yml.relative_to(RAIZ)}: YAML inválido — {str(e).splitlines()[0]}")
+                continue
+            if nombre != caso.name:
+                error(f"{yml.relative_to(RAIZ)}: name '{nombre}' no coincide con la carpeta '{caso.name}'")
+
+
 def main():
     verifica_frontmatter()
     verifica_fences()
@@ -240,12 +273,13 @@ def main():
     verifica_scripts()
     verifica_plugin()
     verifica_hooks()
+    verifica_evals()
     if ERRORES:
         print(f"❌ verificar.py: {len(ERRORES)} problema(s)")
         for e in ERRORES:
             print(f"  - {e}")
         sys.exit(1)
-    print("✅ stark verificado: frontmatters, fences, links, nombres, scripts, manifiesto y hook del plugin en orden.")
+    print("✅ stark verificado: frontmatters, fences, links, nombres, scripts, manifiesto, hook del plugin y casos de evals en orden.")
 
 
 if __name__ == "__main__":

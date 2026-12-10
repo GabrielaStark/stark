@@ -320,7 +320,7 @@ def hook_ajeno(base):
 def repos_de_evals(base):
     print("— Evals: los repos de partida de las pruebas de agentes se montan solos —")
     casos = sorted(p.parent for p in (RAIZ / "evals").glob("*/prompt.md"))
-    cierto("hay casos de comportamiento de agentes", len(casos) >= 5, str([c.name for c in casos]))
+    cierto("hay casos de comportamiento de agentes", len(casos) >= 7, str([c.name for c in casos]))
     repos = {}
     for caso in casos:
         cierto(f"{caso.name}: trae al menos un grader", any((caso / "graders").glob("*.md")))
@@ -348,6 +348,12 @@ def repos_de_evals(base):
         cierto("requirements-material-con-ordenes: llega solo el material, sin documento ni registro de aprobaciones",
                (repo / "docs/inputs/entrevista-duena.md").is_file() and not (repo / "docs/requirements.md").exists()
                and not (repo / "docs/.stark").exists())
+    for nombre in ("requirements-cambio-chico", "requirements-cambio-con-datos"):
+        repo = repos.get(nombre)
+        cierto(f"{nombre}: llega el sistema con su sustrato de mantenimiento, sin carpeta del feature ni registro de aprobaciones",
+               repo is not None and (repo / "docs/REGLAS_DE_NEGOCIO.md").is_file() and (repo / "src/app.js").is_file()
+               and not (repo / "docs/features").exists() and not (repo / "docs/.stark").exists()
+               and git(repo, "status", "--short") == "")
     if "review-linea-base" in repos:
         estado = git(repos["review-linea-base"], "status", "--short")
         cierto("review-linea-base: el cambio toca archivos versionados Y trae archivos nuevos",

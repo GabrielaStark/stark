@@ -5,6 +5,8 @@ argument-hint: "[slug-feature en mantenimiento]"
 
 Lee `${CLAUDE_PLUGIN_ROOT}/docs/documentacion/PRINCIPIOS.md` y aplica sus reglas como restricciones duras.
 
+En **ruta corta** de mantenimiento (`> Ruta: corta` en el requirements) esta fase no aplica — las tasks viven en el documento único: dilo y detente; el siguiente paso es `/stark:build <slug>`.
+
 Pre-condición: el design debe estar aprobado. Verifícalo: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sello.py" verificar-doc <ruta-del-design>`.
 
 - **Pasa** → sigue.

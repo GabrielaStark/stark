@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.4.0 — un cambio chico cuesta poco
+
+Mismos comandos, mismos gates. Lo que baja es el trámite de un cambio chico en mantenimiento.
+
+- **Describes el cambio en el mismo comando.** `/stark:requirements <slug> <descripción>` crea el `intent.md` con tus palabras textuales; ya no hay que crear la carpeta ni llenar la plantilla a mano (sigue ahí para un feature que la merezca). Lo que falte lo pregunta el analista.
+- **Un cambio solo de presentación va por ruta corta.** Textos fijos, estilos, imágenes, o el acomodo de lo que ya está en pantalla — nada que muestre datos que antes no se veían, ni campos, acciones o condiciones nuevas — dejan de ir al circuito completo por el hecho de que el usuario final los ve (`DECISIONES.md` B-D13). Si la vista no tiene Regression Shield, construirlo es la primera tarea del lote. El criterio sigue siendo la superficie tocada, no el tamaño: dinero, permisos, datos personales, integraciones, esquema y zonas `en-duda` van completas aunque sea una línea, y ante la duda de si algo es solo presentación, no lo es.
+- **La ruta corta ya te manda al paso correcto.** Al entregar un documento en ruta corta, `/stark:requirements` decía que se aprobaba invocando `/stark:design`; ahora dice `/stark:build <slug>`. Y `/stark:design` y `/stark:tasks` avisan que no aplican cuando el requirements va por ruta corta, en vez de producir documentos de más.
+- **Medido.** El mismo pedido — un pie de página con texto fijo — antes salía por la ruta completa (tres documentos, tres gates); ahora sale por la corta: 1.4 USD equivalentes y unos 5 minutos de máquina entre documento y construcción, un solo gate. El README trae la cifra.
+- **Dos casos más en `evals/` (son siete).** El cambio solo de presentación descrito en el comando sale por ruta corta en un documento único; su control — "solo es mostrar un dato más" sobre el teléfono del paciente — sale por la completa, y la regla confirmada que revierte queda documentada (`## Behavior Replaced`). Comparten un repo de partida sin dependencias. Y `verificar.py` ya revisa que cada caso de `evals/` parsee: un encabezado mal escrito dejaba el caso fuera de la corrida sin que nada lo notara.
+
+Compatibilidad: nada que migrar. Los features ya aprobados conservan su ruta.
+
 ## 2.3.0 — seguridad de hoy, sin pasos nuevos
 
 Mismos comandos, mismos gates. Cambia el piso de seguridad de lo que stark construye (`sello.py` 0.5.2).

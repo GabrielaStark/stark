@@ -157,7 +157,7 @@ Al validar el sustrato no solo revises lo encontrado: `REGLAS_DE_NEGOCIO.md` tra
 
 #### Preparar el feature
 
-Define un slug (kebab-case: `exportar-reportes-pdf`, `auth-mfa`), crea `docs/features/<slug>/`, copia `templates/intent.md` dentro y rellénalo. Secciones del template: **Qué queremos**, **Por qué**, **Quién pidió**, **En qué área del sistema vive** (intuición inicial), **Out of scope explícito**, **Pistas técnicas conocidas** (opcional), **Stakeholder técnico**, **Fecha de pedido / urgencia** y **Notas adicionales**. Escríbelo en prosa libre — es un input para el agente, no un documento formal; él lo refina y formaliza después. Invocación:
+Define un slug (kebab-case: `exportar-reportes-pdf`, `auth-mfa`), crea `docs/features/<slug>/`, copia `templates/intent.md` dentro y rellénalo. Secciones del template: **Qué queremos**, **Por qué**, **Quién pidió**, **En qué área del sistema vive** (intuición inicial), **Out of scope explícito**, **Pistas técnicas conocidas** (opcional), **Stakeholder técnico**, **Fecha de pedido / urgencia** y **Notas adicionales**. Escríbelo en prosa libre — es un input para el agente, no un documento formal; él lo refina y formaliza después. Para un cambio chico puedes saltarte la plantilla: `/stark:requirements <slug> <descripción>` crea el `intent.md` con tus palabras textuales, y el analista pregunta lo que falte. Invocación:
 
 ```
 Use the analista-feature-mantenimiento subagent to produce
@@ -187,7 +187,7 @@ El `requirements.md` de mantenimiento es distinto del de nuevo. Verifica:
 - [ ] Existe sección `## Surface of Contact` con tabla rellena. Cada fila lista un módulo/archivo/endpoint/tabla que el feature toca, lee, o explícitamente NO toca, con su nivel de riesgo.
 - [ ] Existe sección `## Invariantes Preservadas` con mínimo una invariante numerada **I.N**, cada una con comentario `<!-- source: archivo:líneas -->` y su estado (`confirmada` | `inferida`) — ninguna `en-duda` listada como invariante.
 - [ ] Existe `## Decisiones sobre hallazgos en-duda` sin filas sin decisión (o con "Sin hallazgos en-duda en la superficie de este feature").
-- [ ] La línea `> Ruta:` existe con justificación de superficie tocada; si es corta, cumple los cuatro criterios de `DECISIONES.md` B-D13 e incorpora `## Encaje de diseño` y `## Tasks por riesgo`.
+- [ ] La línea `> Ruta:` existe con justificación de superficie tocada; si es corta, cumple los cuatro criterios de `DECISIONES.md` B-D13 (o es su caso de solo presentación) e incorpora `## Encaje de diseño` y `## Tasks por riesgo`.
 - [ ] Existe sección `## Tests Existentes a Preservar` con tabla que indica qué tests cubren cada invariante (y cuáles son gaps sin test).
 - [ ] Existe sección `## Requirements (del delta)` con al menos un `### Requirement N` que describe solo el feature nuevo, no el sistema.
 - [ ] Cada Requirement con **User Story:** "Como X, quiero Y, para Z". en español.
@@ -198,9 +198,9 @@ El `requirements.md` de mantenimiento es distinto del de nuevo. Verifica:
 
 Si todo está, aprueba explícitamente y sigue según la ruta: prototipo opcional si trae UI nueva, Fase 4 (design) en ruta completa, o directo a build en ruta corta.
 
-#### Ruta corta (cambios internos de bajo riesgo)
+#### Ruta corta (cambios de bajo riesgo)
 
-El agente propone la ruta en la línea `> Ruta:` del requirements, con justificación de superficie tocada — criterios en `DECISIONES.md` B-D13: dinero, UI, permisos, integraciones, schema o zonas `en-duda` la mandan a completa aunque el cambio sea de una línea. Tú confirmas en el gate: puedes subirla a completa, nunca bajarla. Si queda corta, el mismo `requirements.md` incorpora `## Encaje de diseño` y `## Tasks por riesgo`, el gate único aprueba el documento completo, te saltas las Fases 4 y 5, y pasas directo a build. Regression Shield y No-Regression Validation siguen siendo obligatorias.
+El agente propone la ruta en la línea `> Ruta:` del requirements, con justificación de superficie tocada — criterios en `DECISIONES.md` B-D13: dinero, UI, permisos, integraciones, schema o zonas `en-duda` la mandan a completa aunque el cambio sea de una línea. La excepción es el cambio **solo de presentación** (textos fijos, estilos, imágenes, o el acomodo de lo que ya está en pantalla; nada que muestre datos que antes no se veían, ni campos, acciones o condiciones nuevas): va corto aunque lo vea el usuario final. Tú confirmas en el gate: puedes subirla a completa, nunca bajarla. Si queda corta, el mismo `requirements.md` incorpora `## Encaje de diseño` y `## Tasks por riesgo`, el gate único aprueba el documento completo, te saltas las Fases 4 y 5, y pasas directo a build. Regression Shield y No-Regression Validation siguen siendo obligatorias.
 
 #### Caso especial: el feature requiere cambiar arquitectura
 
@@ -784,7 +784,7 @@ Rompe siempre, sin excepción:
 - **Coexistencia:** estrategia de cómo el delta convive con flujos existentes sin alterarlos. Documentada en sección 6 del `design.md` delta cuando hay puntos de Surface of Contact con riesgo medio/alto.
 - **Válvula de retorno:** volver al analista del pipeline para actualizar el requirements antes de seguir. Dos disparadores: feedback estructural del cliente durante el prototipo (Fase 3), y un design delta que propone tocar componentes fuera de Surface of Contact (mantenimiento, Fase 4).
 - **Procedencia:** estado de cada regla del sustrato y de cada invariante: `confirmada` (una persona con nombre respondió por ella), `inferida` (solo el código la respalda) o `en-duda` (contradictoria, sin explicación, o posible defecto). El Shield blinda las dos primeras; lo `en-duda` exige decisión explícita. Ver `DECISIONES.md` B-D11.
-- **Ruta corta:** fusión de los tres gates de mantenimiento en uno para cambios internos de bajo riesgo, decidida por superficie tocada (no por tamaño). El mismo requirements incorpora encaje de diseño y tasks por riesgo; Shield y No-Regression Validation intactos. Ver `DECISIONES.md` B-D13.
+- **Ruta corta:** fusión de los tres gates de mantenimiento en uno para cambios de bajo riesgo (internos, o solo de presentación), decidida por superficie tocada (no por tamaño). El mismo requirements incorpora encaje de diseño y tasks por riesgo; Shield y No-Regression Validation intactos. Ver `DECISIONES.md` B-D13.
 
 ### Skills auxiliares del framework (usadas como sustrato del pipeline de mantenimiento)
 

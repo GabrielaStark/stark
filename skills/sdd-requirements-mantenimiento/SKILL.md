@@ -213,6 +213,7 @@ Ver `${CLAUDE_PLUGIN_ROOT}/skills/sdd-requirements/SKILL.md` §3-4 para los deta
 
 - Al inicio del análisis, el agente evalúa los criterios de DECISIONES.md B-D13 y propone `ruta: corta` o `ruta: completa` en la línea `> Ruta:`, con justificación explícita de superficie tocada (qué toca de la lista COMPLETO, o por qué no toca nada).
 - El humano confirma la ruta en el gate. Puede subirla a completa; nunca bajarla a corta.
+- **Solo presentación** (B-D13): un cambio que el usuario final ve pero que es solo textos fijos, estilos, imágenes, o el acomodo de lo que ya está en pantalla va por `ruta: corta` — dilo así en la justificación. Mostrar un dato del sistema que antes no se veía NO es presentación. Si la vista tocada no tiene Shield, la primera tarea de `## Tasks por riesgo` lo construye. Ante la duda, completa.
 - En **ruta corta**, este MISMO `requirements.md` incorpora dos secciones adicionales al final — `## Encaje de diseño` (cómo entra el delta respetando la arquitectura existente como inmutable: componentes tocados, contratos, errores; versión reducida del design delta) y `## Tasks por riesgo` (Regression Shield primero → delta → No-Regression Validation al final, con la misma anatomía de tarea de `sdd-tasks-risk`) — y el gate único aprueba el documento completo. No existe template separado: la variante se documenta aquí y en un comentario de `${CLAUDE_PLUGIN_ROOT}/templates/requirements-mantenimiento.md`.
 - Lo que la ruta corta jamás recorta: Regression Shield primero y No-Regression Validation al final.
 
@@ -295,7 +296,7 @@ Antes de declarar el `requirements.md` de mantenimiento terminado, ejecutar ment
 - [ ] Existe sección `## Requirements (del delta)` con al menos un `### Requirement N`.
 - [ ] Existe sección `## Out of Scope (del feature)`.
 - [ ] Si algún Requirement modifica comportamiento existente, existe `## Behavior Replaced` con referencia a código y motivación (§4.3).
-- [ ] Existe la línea `> Ruta: [corta|completa]` con justificación de superficie tocada; si es corta, cumple los cuatro criterios de B-D13 y el documento incorpora `## Encaje de diseño` y `## Tasks por riesgo`.
+- [ ] Existe la línea `> Ruta: [corta|completa]` con justificación de superficie tocada; si es corta, cumple los cuatro criterios de B-D13 (o es su caso de solo presentación) y el documento incorpora `## Encaje de diseño` y `## Tasks por riesgo`.
 - [ ] Cada invariante muestra su estado (`confirmada` | `inferida`); ninguna regla `en-duda` aparece como Invariante Preservada.
 - [ ] Existe `## Decisiones sobre hallazgos en-duda` sin filas sin decisión (o con "Sin hallazgos en-duda en la superficie de este feature").
 

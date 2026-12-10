@@ -66,7 +66,9 @@ Agregar un feature a producción sin romper lo que funciona. Trabajas sobre el r
 5. `/stark:tasks <slug>` — **orden por riesgo**: Regression Shield primero, No-Regression Validation al final. ✋
 6. `/stark:build <slug>` — un lote por sesión; las tareas de blindaje y la validación final van **solas**. ✋ por lote.
 
-> **Ruta corta** (cambios internos de bajo riesgo — criterio por superficie tocada, `DECISIONES.md` B-D13): si la confirmas en el gate del paso 2, el mismo requirements trae `## Encaje de diseño` y `## Tasks por riesgo`, te saltas los pasos 4 y 5, y vas directo a `/stark:build` — que verifica el sello de ese documento único (no hay `tasks.md` aparte). Shield y No-Regression Validation, intactos.
+> **Cambio chico**: el sustrato se genera una vez por proyecto. Para los cambios siguientes sáltate el paso 1 — `/stark:requirements <slug> <descripción en una frase>` crea el `intent.md` con tus palabras.
+>
+> **Ruta corta** (cambios de bajo riesgo: internos, o solo de presentación — criterio por superficie tocada, `DECISIONES.md` B-D13): si la confirmas en el gate del paso 2, el mismo requirements trae `## Encaje de diseño` y `## Tasks por riesgo`, te saltas los pasos 4 y 5, y vas directo a `/stark:build` — que verifica el sello de ese documento único (no hay `tasks.md` aparte). Shield y No-Regression Validation, intactos.
 >
 > Mantenimiento no cierra sin la **No-Regression Validation** final. Es no negociable.
 
