@@ -37,11 +37,11 @@ En la segunda aparece la ficha del plugin: elige **Install for you (user scope)*
 2. Abre Claude Code ahí y escribe `/stark:init`.
 3. Te pregunta qué caso es el tuyo — un proyecto nuevo, reescribir uno viejo (reingeniería), cambiar uno que ya funciona (mantenimiento) o solo un prototipo — y prepara todo.
 4. A partir de ahí cada comando termina diciéndote cuál sigue. Revisas lo que produjo y, si estás de acuerdo, escribes el siguiente: avanzar es aprobar. Claude Code te pide confirmar cada aprobación con un clic — esa es tu firma, y el agente no puede darla por ti.
-5. `/stark:build` construye por pedazos. Revisas cada uno funcionando, lo apruebas y haces `git push`.
+5. `/stark:build` construye por pedazos. Revisas cada uno funcionando y lo apruebas. Si tu proyecto está en GitHub (u otro remoto), haces `git push`; si no tiene remoto, no hace falta: los recibos quedan en tu repo.
 
 **Para probarlo con algo chico.** En un proyecto que ya tengas: `/stark:init mantenimiento` (una vez; stark lee tu sistema y lo documenta) y luego `/stark:requirements <nombre-corto> <el cambio en una frase>`. Un cambio de bajo riesgo sale en un solo documento y un solo paso de aprobación antes de construir.
 
-**Si algo te bloquea** — un push rechazado, un aviso de sello — casi siempre es stark avisando que algo cambió después de aprobarse: [TROUBLESHOOTING](docs/documentacion/TROUBLESHOOTING.md).
+**Si algo te bloquea** — un push rechazado, un aviso de sello (el recibo de una aprobación) — casi siempre es stark avisando que algo cambió después de aprobarse: [TROUBLESHOOTING](docs/documentacion/TROUBLESHOOTING.md).
 
 **Cuánto consume.** Medido en diciembre de 2026 sobre un sistema chico, en USD equivalentes de tu plan: leer tu sistema la primera vez, unos 2; después, un cambio chico alrededor de 1.4 y un feature completo unos 9. [Detalle](#stack-y-requisitos).
 
