@@ -16,7 +16,7 @@ Pre-condición (ambos modos): el requirements del que partes debe estar aprobado
 - **Falla porque nunca se selló** (no tiene receipt) → que el humano haya invocado esta fase ES su aprobación del requirements: séllalo ahora (`sellar-doc <ruta-del-requirements>`, sin `--re-sellar`), commitea documento y receipt, y sigue. Claude Code le pedirá confirmar el sellado — ese clic es su firma; si no confirma, detente.
 - **Falla por cualquier otro motivo** (el documento cambió después de aprobarse, o **cadena rota**: se aprobó sobre un documento que luego se re-aprobó) → detente: avanzar NO re-aprueba. Muéstrale el motivo; se revisa y se re-sella con `--re-sellar` solo cuando el humano pida explícitamente re-aprobarlo.
 
-Enruta al subagente: Use the prototipador-visual subagent to produce the deployable mockup.
+Enruta al subagente: Use the prototipador-visual subagent to produce the deployable mockup. Si el agente devuelve preguntas, muéstraselas al humano tal cual, numeradas; espera su respuesta y **reanuda a ese mismo agente** con ella — no lances uno nuevo: perdería lo ya leído.
 
 Destino del artefacto:
 - Nuevo / reingeniería → `docs/prototype/`

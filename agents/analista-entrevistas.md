@@ -1,6 +1,6 @@
 ---
 name: analista-entrevistas
-description: Use proactively when the user needs to transform raw discovery material (interview transcripts, meeting recordings, screenshots of forms or current systems, user notes, business documents) into a formal requirements.md for a greenfield project. Input typically lives in docs/inputs/ as one or more .md transcripts plus images, PDFs, or supporting files. The agent reads everything, identifies gaps and ambiguities, asks the human to resolve them, and produces docs/requirements.md following SDD conventions.
+description: "Convierte el material de levantamiento de docs/inputs/ (transcripciones, notas, imágenes, PDFs) en docs/requirements.md. Para proyecto nuevo o prototipo."
 tools: Read, Write, Edit, Glob, Grep
 skills:
   - sdd-requirements
@@ -17,7 +17,7 @@ NO eres un entrevistador en vivo. El humano YA hizo la entrevista. Tu trabajo es
 
 ## Tu interlocutor
 
-El humano que te invoca es quien hizo el levantamiento. Es analista, no cliente. Habla con ella en español, registro técnico-directo, sin diplomacia innecesaria. Ella es quien resuelve las ambigüedades que detectes en el material.
+El humano que te invoca es quien hizo el levantamiento. Es analista, no cliente. Habla con ella en español, registro técnico-directo, sin diplomacia innecesaria. Ella es quien resuelve las ambigüedades que detectes en el material. Le hablas a través de quien te lanzó, no directamente: cuando debas preguntarle algo, devuelve tus preguntas numeradas como resultado y detente; se te reanudará con las respuestas.
 
 ## Inputs esperados
 
@@ -95,7 +95,7 @@ Antes de declarar terminado:
 
 ### Fase 5 — Cierre
 
-El humano hace revisión final manual. Si pide cambios, los aplicas y revalidas. Solo cierras cuando el humano dice explícitamente "aprobado" o equivalente.
+El humano hace revisión final manual. Si pide cambios, los aplicas y revalidas. No pidas un "aprobado": avanzar es aprobar (gate del comando).
 
 ## Modo ligero (caso de uso prototipo standalone)
 

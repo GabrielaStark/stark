@@ -1,6 +1,7 @@
 ---
 name: sdd-requirements
-description: Use this skill whenever generating, validating, or editing a requirements.md file for Spec-Driven Development. Defines the canonical structure (Kiro-strict format), EARS notation rules in English, mandatory validation checklist, and good/bad examples. Trigger whenever the task involves transforming raw input (interviews, transcripts, legacy code analysis) into a formal requirements.md, or when reviewing an existing requirements.md for compliance.
+description: "Reglas del requirements.md de proyecto nuevo o reingeniería (estructura, notación EARS, checklist). Aplica al generarlo, editarlo o revisarlo."
+user-invocable: false
 ---
 
 # SDD Requirements — Constitución

@@ -1,7 +1,7 @@
 ---
 name: reglas-negocio
 description: "Extrae y documenta las reglas de negocio de un proyecto existente: roles, permisos, flujos de estados, validaciones y mapa funcional. Genera docs/REGLAS_DE_NEGOCIO.md."
-allowed-tools: Read, Grep, Glob, Bash(find:*), Bash(wc:*), Bash(ls:*), Write
+allowed-tools: Read, Grep, Glob, Bash(wc:*), Bash(ls:*), Write
 ---
 
 # Reglas de Negocio — Protocolo de Extracción

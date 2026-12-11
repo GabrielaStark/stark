@@ -1,6 +1,7 @@
 ---
 name: sdd-design-delta
-description: Use this skill whenever generating, validating, or editing a design.md file for the SDD MAINTENANCE pipeline (adding a feature to a production system). Defines the canonical 9-section structure for delta-scoped designs (architecture is INHERITED and immutable, only the delta is designed), the two core rules (no implementation code, reviewable in one sitting), Mermaid conventions for showing delta over existing components, ADR format restricted to new decisions, regression mitigation rules, and the mandatory validation checklist. Trigger whenever the task involves transforming an approved delta requirements.md into a design.md for maintenance. NOT for greenfield or brownfield-rewrite — use sdd-design for those.
+description: "Reglas del design.md de mantenimiento (solo el delta sobre la arquitectura heredada, mitigación de regresión, checklist). Aplica al generarlo, editarlo o revisarlo."
+user-invocable: false
 ---
 
 # SDD Design Delta — Constitución
@@ -230,7 +231,7 @@ y test que lo valida.]
 
 ### Regla 2: Revisable en una sentada
 
-- Target: **200-500 líneas** (más corto que un design greenfield porque solo describe el delta).
+- Target: **máximo 500 líneas** (más corto que un design greenfield porque solo describe el delta), sin mínimo: un delta chico da un design corto; lo que no aplica no se rellena.
 - Hard limit: 600 líneas.
 - Si pasa de 600, el feature es demasiado grande para un solo ciclo de mantenimiento. Hay que partirlo en sub-features.
 
@@ -371,7 +372,7 @@ graph TB
 
 - [ ] Existen las 9 secciones, en orden, con nombres exactos.
 - [ ] La sección 2 tiene 2.1 Arquitectura Heredada Y 2.2 Delta Architecture.
-- [ ] El archivo está entre 200-600 líneas.
+- [ ] El archivo no pasa de 600 líneas; no tiene mínimo.
 
 ### Delta-scope
 

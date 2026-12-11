@@ -10,7 +10,7 @@
 
 **MARK integra SDD para especificar, YAGNI para limitar y RDD para demostrar que lo validado es exactamente lo entregado. stark convierte ese método en un workflow ejecutable para agentes.**
 
-En la práctica: stark convierte Claude Code en un equipo de ingeniería que trabaja con specs, no con vibras. Subagentes especializados levantan requirements formales (EARS), diseñan, descomponen en tareas y construyen por lotes — con un gate humano entre cada fase, trazabilidad de cada tarea y cada cambio hasta su requirement, y sellos de aprobación **experimentales** (quién, cuándo, qué contenido — y en cada lote, qué commit): límites en [¿Qué es RDD?](#qué-es-rdd). Cubre cuatro situaciones: proyecto nuevo, reingeniería de un legacy, feature sobre un sistema en producción con blindaje explícito contra regresiones y prototipos para validar con el cliente.
+En la práctica: stark convierte Claude Code en un equipo de ingeniería que trabaja con specs, no con vibras. Subagentes especializados levantan requirements formales en notación EARS (Easy Approach to Requirements Syntax — una sintaxis fija para escribir requisitos comprobables), diseñan, descomponen en tareas y construyen por lotes — con un gate humano entre cada fase, trazabilidad de cada tarea y cada cambio hasta su requirement, y sellos de aprobación **experimentales** (quién, cuándo, qué contenido — y en cada lote, qué commit): límites en [¿Qué es RDD?](#qué-es-rdd). Cubre cuatro situaciones: proyecto nuevo, reingeniería de un legacy, feature sobre un sistema en producción con blindaje explícito contra regresiones y prototipos para validar con el cliente.
 
 Instalas el plugin, corres `/stark:init`, y el framework te lleva fase por fase: [empieza aquí →](docs/documentacion/QUICKSTART.md)
 
@@ -20,7 +20,7 @@ Instalas el plugin, corres `/stark:init`, y el framework te lleva fase por fase:
 
 **Qué es.** Un plugin para Claude Code que lo obliga a trabajar como un equipo de ingeniería serio: primero escribe *qué* se va a construir, luego *cómo*, luego lo parte en tareas y construye por pedazos. Tú apruebas cada paso, y cada aprobación deja un recibo en tu repo. Nada de "ya quedó" sin evidencia.
 
-**Qué necesitas.** [Claude Code](https://claude.com/claude-code), Python 3.9 o posterior y Git 2.29 o posterior. Nada más.
+**Qué necesitas.** [Claude Code](https://claude.com/claude-code) con soporte de plugins, Python 3.9 o posterior, Git 2.29 o posterior y acceso al modelo Claude Opus: los agentes que planean lo usan siempre. Y lo tuyo: en un proyecto nuevo, tu material (entrevistas, notas); en uno existente, su código.
 
 **Instalar, una sola vez por computadora.** Abre Claude Code en cualquier carpeta y escribe estas dos líneas, una por una:
 
@@ -29,7 +29,7 @@ Instalas el plugin, corres `/stark:init`, y el framework te lleva fase por fase:
 /plugin install stark@iamgabstark
 ```
 
-En la segunda aparece la ficha del plugin: elige **Install for you (user scope)** con Enter. Después escribe `/reload-plugins`: en `/plugin` debe aparecer `stark` habilitado.
+En la segunda aparece la ficha del plugin: elige **Install for you (user scope)** con Enter. El plugin carga en la siguiente sesión, o en esta con `/reload-plugins`: en `/plugin` debe aparecer `stark` habilitado.
 
 **Usarlo en un proyecto.**
 
@@ -39,13 +39,19 @@ En la segunda aparece la ficha del plugin: elige **Install for you (user scope)*
 4. A partir de ahí cada comando termina diciéndote cuál sigue. Revisas lo que produjo y, si estás de acuerdo, escribes el siguiente: avanzar es aprobar. Claude Code te pide confirmar cada aprobación con un clic — esa es tu firma, y el agente no puede darla por ti.
 5. `/stark:build` construye por pedazos. Revisas cada uno funcionando y lo apruebas. Si tu proyecto está en GitHub (u otro remoto), haces `git push`; si no tiene remoto, no hace falta: los recibos quedan en tu repo.
 
-**Para probarlo con algo chico.** En un proyecto que ya tengas: `/stark:init mantenimiento` (una vez; stark lee tu sistema y lo documenta) y luego `/stark:requirements <nombre-corto> <el cambio en una frase>`. Un cambio de bajo riesgo sale en un solo documento y un solo paso de aprobación antes de construir.
+**Para probarlo con algo chico.** En un proyecto que ya tengas:
+
+1. `/stark:init mantenimiento` — una vez: stark lee tu sistema y lo documenta. Te pregunta el nombre corto del cambio: dáselo o dile que aún no lo tienes; las dos respuestas sirven.
+2. `/stark:requirements <nombre-corto> <el cambio en una frase>` — un cambio de bajo riesgo sale en un solo documento. Si el agente tiene dudas, te las muestra numeradas y respondes ahí.
+3. Revisa el documento y escribe `/stark:build <nombre-corto>`: es tu único paso de aprobación antes de construir.
+
+[Así se ve un cambio chico de principio a fin →](docs/documentacion/EJEMPLO.md)
 
 **Si algo te bloquea** — un push rechazado, un aviso de sello (el recibo de una aprobación) — casi siempre es stark avisando que algo cambió después de aprobarse: [TROUBLESHOOTING](docs/documentacion/TROUBLESHOOTING.md).
 
 **Cuánto consume.** Medido en diciembre de 2026 sobre un sistema chico, en USD equivalentes de tu plan: leer tu sistema la primera vez, unos 2; después, un cambio chico alrededor de 1.4 y un feature completo unos 9. [Detalle](#stack-y-requisitos).
 
-**Actualizar.** `/plugin update stark@iamgabstark`, o activa auto-update una vez en `/plugin` → Marketplaces → iamgabstark.
+**Actualizar.** `/plugin update stark@iamgabstark`, o activa auto-update una vez en `/plugin` → Marketplaces → iamgabstark. La versión nueva carga en la siguiente sesión o tras `/reload-plugins`.
 
 Si quieres entender el porqué de cada pieza antes de instalar, sigue leyendo. Si quieres el camino completo paso a paso, [QUICKSTART](docs/documentacion/QUICKSTART.md).
 

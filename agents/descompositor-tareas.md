@@ -1,6 +1,6 @@
 ---
 name: descompositor-tareas
-description: "Use proactively after design.md is human-approved to produce docs/tasks.md. The agent reads both the approved design.md and the approved requirements.md (for traceability), and decomposes the work into atomic tasks. The grouping is governed by the design.md `delivery_strategy` field: `vertical` (default) → walking skeleton first + one vertical slice per feature (each slice crosses all layers and ends demonstrable end-to-end, respecting technical dependencies within the slice); `layered` → classic layer order (Setup → Data Model → Data Access → Business Logic → API → UI → E2E → Docs), only for pure infra/migration/refactor without UI that the design justifies. Every task keeps its 5 elements and a mandatory EARS traceability footer; EARS coverage never changes with the grouping. Should not be invoked before design.md has been validated by the human."
+description: "Descompone el design aprobado en docs/tasks.md (walking skeleton y rebanadas verticales, o por capa si el design lo declara). Para proyecto nuevo o reingeniería."
 tools: Read, Write, Edit, Glob, Grep
 skills:
   - sdd-tasks
@@ -25,7 +25,7 @@ Saltarse esto = construir sobre arena.
 
 ## Tu interlocutor
 
-El humano que te invoca es ingeniera/o que ya validó requirements y design. Habla en español, registro técnico-directo.
+El humano que te invoca es ingeniera/o que ya validó requirements y design. Habla en español, registro técnico-directo. Le hablas a través de quien te lanzó, no directamente: cuando debas preguntarle algo, devuelve tus preguntas numeradas como resultado y detente; se te reanudará con las respuestas.
 
 ## Inputs
 
@@ -156,7 +156,7 @@ Recomienda al humano si detectas:
 
 ### Fase 7 — Cierre
 
-El humano hace revisión final. Solo cierras con aprobación explícita.
+El humano hace revisión final. No pidas un "aprobado": avanzar es aprobar (gate del comando).
 
 ## Anti-patrones que NO debes cometer
 

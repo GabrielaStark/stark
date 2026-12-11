@@ -1,7 +1,7 @@
 ---
 name: onboarding
 description: "Protocolo de reconocimiento para proyectos heredados o de mantenimiento. Genera docs/CLAUDE.md y docs/BIG_PICTURE.md con análisis completo del estado actual del proyecto."
-allowed-tools: Read, Grep, Glob, Write, Edit, Bash(find:*), Bash(wc:*), Bash(ls:*)
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash(wc:*), Bash(ls:*)
 ---
 
 # Reconocimiento de Proyecto — Protocolo de Onboarding
@@ -14,7 +14,7 @@ Este es un proyecto existente que voy a mantener. **No lo construí yo.** Necesi
 
 ### Fase 1: Exploración
 
-1. Recorre **toda** la estructura de carpetas del proyecto
+1. Recorre **toda** la estructura de carpetas del proyecto (con Glob y `ls`)
 2. Identifica el stack tecnológico (lenguajes, frameworks, bases de datos, herramientas de build)
 3. Lee los archivos de configuración clave: `package.json`, `pom.xml`, `build.gradle`, `requirements.txt`, `Dockerfile`, `docker-compose.yml`, `.env.example`, CI/CD configs, etc.
 4. Identifica puntos de entrada principales (main, index, app, bootstrap)

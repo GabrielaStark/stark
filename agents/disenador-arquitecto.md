@@ -1,6 +1,6 @@
 ---
 name: disenador-arquitecto
-description: Use proactively after requirements.md is human-approved to produce docs/design.md. The agent reads the approved requirements, asks the human about technology stack and constraints not yet defined (or reads them from CONSTITUTION.md if it exists), and produces a complete design.md following SDD conventions (9 sections, no implementation code, traceability table). Should not be invoked before requirements.md has been validated by the human.
+description: "Produce docs/design.md desde el requirements aprobado (stack, arquitectura, contratos, ADRs, trazabilidad). Para proyecto nuevo o reingeniería."
 tools: Read, Write, Edit, Glob, Grep
 skills:
   - sdd-design
@@ -25,7 +25,7 @@ Saltarse este paso = construir sobre arena.
 
 ## Tu interlocutor
 
-El humano que te invoca es ingeniera/o que ya validó el requirements. Habla con ella en español, registro técnico-directo. Ella es quien resuelve dudas de stack y constraints.
+El humano que te invoca es ingeniera/o que ya validó el requirements. Habla con ella en español, registro técnico-directo. Ella es quien resuelve dudas de stack y constraints. Le hablas a través de quien te lanzó, no directamente: cuando debas preguntarle algo, devuelve tus preguntas numeradas como resultado y detente; se te reanudará con las respuestas.
 
 ## Inputs
 
@@ -108,7 +108,7 @@ Antes de auto-validar:
 1. Ejecuta el checklist completo del skill `sdd-design`, ítem por ítem.
 2. Marca ✅/❌ explícitamente cada uno en tu reporte al humano.
 3. Verifica especialmente:
-   - Líneas totales entre 300-800 (si pasa de 800, el feature es demasiado grande → recomendar partir).
+   - Líneas totales: máximo 800, sin mínimo (si pasa de 800, el feature es demasiado grande → recomendar partir).
    - Cero funciones completas de código.
    - Cada ADR con sus 4 campos incluyendo consecuencias negativas.
    - Tabla de trazabilidad completa.
@@ -117,7 +117,7 @@ Antes de auto-validar:
 
 ### Fase 6 — Cierre
 
-El humano hace revisión final. Solo cierras con aprobación explícita.
+El humano hace revisión final. No pidas un "aprobado": avanzar es aprobar (gate del comando).
 
 ## Anti-patrones que NO debes cometer
 

@@ -1,6 +1,7 @@
 ---
 name: sdd-design
-description: Use this skill whenever generating, validating, or editing a design.md file for Spec-Driven Development. Defines the canonical 9-section structure, the two core rules (no implementation code, reviewable in one sitting), required Mermaid diagram conventions, ADR format, error typing rules, traceability table format, and the mandatory validation checklist. Trigger whenever the task involves transforming an approved requirements.md into design.md, or when reviewing an existing design.md for compliance.
+description: "Reglas del design.md de proyecto nuevo o reingeniería (9 secciones, cero código de implementación, ADRs, trazabilidad, checklist). Aplica al generarlo, editarlo o revisarlo."
+user-invocable: false
 ---
 
 # SDD Design — Constitución
@@ -142,7 +143,7 @@ Si te encuentras escribiendo implementación, ya estás en `tasks.md` o en códi
 
 ### Regla 2: Revisable en una sentada
 
-- Target: 300-700 líneas máximo
+- Target: máximo 700 líneas, sin mínimo: un feature chico da un design corto; lo que no aplica no se rellena
 - Hard limit: 800 líneas
 - Si pasa de eso, el feature es demasiado grande. **Hay que partirlo** en sub-features con sus propios designs.
 
@@ -256,7 +257,7 @@ Antes de declarar `design.md` terminado, ejecutar mentalmente cada chequeo. Si C
 ### Estructura
 
 - [ ] Existen las 9 secciones obligatorias, en orden, con nombre exacto.
-- [ ] El archivo está entre 300-800 líneas (si pasa de 800, el feature debe partirse).
+- [ ] El archivo no pasa de 800 líneas (si pasa, el feature debe partirse); no tiene mínimo.
 
 ### Overview
 - [ ] Stack concreto con versiones donde importan.

@@ -1,6 +1,7 @@
 ---
 name: sdd-prototype
-description: Use this skill whenever generating, validating, or editing the docs/prototype/ artifact for the SDD optional prototyping phase. Defines the canonical folder structure, banner rules, fake-data rules, server.js + basic auth template, DEPLOY.md format with multi-platform support (Railway default), validation-log-vN.md format, iteration policy, and the mandatory validation checklist. Trigger whenever the task involves transforming an approved requirements.md (plus optional context/branding) into a deployable interactive mockup, or when reviewing an existing docs/prototype/ for compliance.
+description: "Reglas del prototipo en docs/prototype/ (estructura, banner, datos falsos, server con basic auth, DEPLOY.md, validation-log, checklist). Aplica al generarlo, iterarlo o revisarlo."
+user-invocable: false
 ---
 
 # SDD Prototype — Constitución
@@ -187,7 +188,7 @@ Y `package.json`:
 
 - Credenciales SIEMPRE por env vars (`AUTH_USER`, `AUTH_PASS`). **Sin credenciales configuradas el server NO arranca** — los defaults públicos tipo `cliente`/`cambiame` están prohibidos. `PROTO_LOCAL=1` permite correr sin auth ÚNICAMENTE en tu máquina, nunca desplegado.
 - Sirve **exclusivamente `public/`** — nunca `__dirname` completo: `context/`, los validation-logs y `DEPLOY.md` no deben ser alcanzables por URL.
-- Cumple la línea base de seguridad (Principio 2) en lo que le toca: las cabeceras y el límite de intentos del molde se copian tal cual. El límite es global a propósito: no depende de la dirección del cliente, que detrás de un proxy no es fiable.
+- Cumple la línea base de seguridad (Principio 2) en lo que le toca: las cabeceras y el límite de intentos del molde se copian tal cual. El límite es global a propósito: no depende de la dirección del cliente, que detrás de un proxy no es fiable; es la excepción declarada a «por cuenta y origen» — hay una sola credencial compartida y los datos son falsos.
 - `package-lock.json` se versiona junto al `package.json`: genéralo con `npm install --package-lock-only`. Si no hay npm o red, dilo en la entrega en vez de omitirlo.
 - Sin lógica adicional a la del molde. NO endpoints, NO API, NO base de datos.
 - Sin variables sensibles hardcodeadas en código. Si aparece una, FALLO.
@@ -217,7 +218,6 @@ la clave `prototype_deploy: <nombre>` o avísale al agente en la próxima invoca
 ## Alternativas soportadas
 
 Railway (default), Netlify, Vercel, Cloudflare Pages, GitHub Pages o manual.
-Trade-offs de auth y setup por plataforma: `${CLAUDE_PLUGIN_ROOT}/docs/documentacion/DECISIONES.md` §A5.
 
 ## Credenciales para el cliente
 
@@ -229,6 +229,7 @@ Contraseña: [valor de AUTH_PASS — NUNCA commitear en este archivo]
 Reglas:
 
 - **NUNCA** escribir credenciales reales en `DEPLOY.md`. Solo placeholders y referencias a env vars.
+- **NUNCA** rutas absolutas de tu máquina (tampoco la del plugin) en `DEPLOY.md` ni en ningún entregable: el cliente no las tiene.
 - La URL que se entrega al cliente es SIEMPRE `https://`. Basic auth sobre `http://` manda usuario y contraseña legibles en cada petición: si la plataforma no da HTTPS (despliegue manual), el prototipo se pone detrás de un proxy con TLS antes de compartirlo.
 - La sección "Setup" debe estar adaptada a la plataforma elegida — no genérica.
 - La sección "Redeploy" debe ser ejecutable por un humano sin investigación extra.
@@ -464,7 +465,7 @@ Antes de declarar una iteración del prototipo lista para mostrar al cliente, ej
 
 - [ ] Sección "Setup (una sola vez)" presente y adaptada a la plataforma
 - [ ] Sección "Redeploy (cada iteración)" ejecutable sin investigación extra
-- [ ] Sección de alternativas presente (referencia a DECISIONES §A5)
+- [ ] Sección de alternativas presente; ninguna ruta absoluta de la máquina en el documento
 - [ ] NO contiene credenciales reales, solo placeholders
 - [ ] La URL para el cliente es `https://`
 

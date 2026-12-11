@@ -1,6 +1,7 @@
 ---
 name: sdd-tasks
-description: "Use this skill whenever generating, validating, or editing a tasks.md file for Spec-Driven Development. Defines task anatomy (checkbox, sequential number, action verb, sub-steps, references, EARS traceability footer), the two grouping structures per delivery_strategy (vertical/default — Walking Skeleton + feature slices demonstrable end-to-end; layered — by architectural layer, only for infra/migration/refactor without UI), the four operational rules, useful patterns (spike, preventive refactor, validation tasks, optional tasks), execution discipline (batched execution: one lote — a full Slice in vertical mode or a contiguous same-layer group in layered mode — per session, tasks executed one by one in order, human review per lote, validation tasks always alone), and the mandatory validation checklist. Trigger whenever the task involves transforming an approved design.md into tasks.md, or when reviewing an existing tasks.md."
+description: "Reglas del tasks.md de proyecto nuevo o reingeniería (anatomía de tarea, rebanadas verticales o capas, ejecución por lotes, checklist). Aplica al generarlo, editarlo o revisarlo."
+user-invocable: false
 ---
 
 # SDD Tasks — Constitución

@@ -9,19 +9,42 @@ permissions:
 jobs:
   verificar:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # El README declara Python 3.9+: se prueba la más vieja declarada y una reciente.
+        python: ["3.9", "3.12"]
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # historial completo: la disciplina de versión compara contra el commit base
       # Lo mismo que hace el workflow que stark instala en los proyectos (stark-sellos.yml):
       # traer los tags con las credenciales que deja checkout. Así cada push lo prueba en un runner real.
       - run: git fetch --quiet --tags origin
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - run: pip install -r requirements-dev.txt
-      - run: python3 scripts/verificar.py
+      # Disciplina de versión: quien ya instaló el plugin solo recibe una copia nueva cuando cambia
+      # "version" en plugin.json. En un pull request se compara contra su base; en un push, contra el
+      # commit anterior de la rama. Sin commit base (rama nueva: sha en ceros; historial reescrito:
+      # el sha ya no está en el clon) solo corren las comprobaciones de siempre.
+      - name: verificar.py (con disciplina de versión si hay commit base)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$(printf %s "$BASE" | tr -d 0)" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            python3 scripts/verificar.py --contra "$BASE"
+          else
+            python3 scripts/verificar.py
+          fi
       - run: python3 scripts/test_sello.py
+      # El validador oficial no depende de la versión de Python: basta una vez.
       - uses: actions/setup-node@v7
+        if: matrix.python == '3.12'
         with:
           node-version: "22"
       - run: npm install -g @anthropic-ai/claude-code
+        if: matrix.python == '3.12'
       - run: claude plugin validate --strict .
+        if: matrix.python == '3.12'

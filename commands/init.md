@@ -33,7 +33,7 @@ Muestra la secuencia stark del caso ([ ] = opcional) y cuál comando sigue:
 
 - **REINGENIERÍA** → genera el sustrato sobre el código vivo: corre la skill `onboarding` (produce `docs/CLAUDE.md` y `docs/BIG_PICTURE.md`) y la skill `reglas-negocio` (produce `docs/REGLAS_DE_NEGOCIO.md`). Indícale **explícitamente al humano** que, si tiene material de arqueología previa, lo coloque en `docs/analysis/` antes de requirements. Siguiente: `/stark:requirements`.
 
-- **MANTENIMIENTO** → genera el sustrato (skills `onboarding` + `reglas-negocio`). Pregunta al humano el **slug del feature** (kebab-case, ej. `exportar-reportes-pdf` — `$ARGUMENTS` es el caso de uso, NO el slug) y crea `docs/features/<slug>/intent.md` desde `${CLAUDE_PLUGIN_ROOT}/templates/intent.md` para capturar la intención de la feature. Siguiente: el humano llena el `intent.md` y luego invoca `/stark:requirements <slug>`.
+- **MANTENIMIENTO** → genera el sustrato (skills `onboarding` + `reglas-negocio`). Pregunta al humano el **slug del feature** (kebab-case, ej. `exportar-reportes-pdf` — `$ARGUMENTS` es el caso de uso, NO el slug); si lo da, crea `docs/features/<slug>/intent.md` desde `${CLAUDE_PLUGIN_ROOT}/templates/intent.md`; si aún no tiene feature en mente, no insistas. Siguiente, a su elección: llenar el `intent.md` y luego `/stark:requirements <slug>`, o describir el cambio directo en el comando: `/stark:requirements <slug> <descripción>`.
 
 - **PROTOTIPO** → indícale al humano que el siguiente paso es `/stark:requirements` en modo ligero (lo mínimo para inferir pantallas y flujos); con ese requirements aprobado, sigue `/stark:prototype`.
 

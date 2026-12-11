@@ -1,7 +1,7 @@
 {
   "name": "stark",
   "displayName": "stark",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Spec-Driven Development para Claude Code: 8 comandos, 8 subagentes y 9 skills que levantan requirements (EARS), diseñan, descomponen en tareas y construyen por lotes con gate humano y sellos RDD. Especifica todo, construye lo mínimo.",
   "author": {
     "name": "Gabriela Carmona (@iamgabstark_)",

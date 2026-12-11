@@ -18,12 +18,18 @@ Valida todo lo verificable por máquina en el repo:
   8. Los casos de `claude plugin eval` (evals/): case.yaml, prompt.md y cada
      grader parsean. Un frontmatter roto deja el caso fuera de la corrida
      sin que nada más lo note.
+  9. Solo con `--contra <ref>`, la disciplina de versión: si desde <ref>
+     cambió algo de lo que el plugin entrega (FUNCIONAL, abajo), la
+     "version" de plugin.json tiene que haber cambiado. Claude Code solo le
+     lleva una copia nueva a quien ya instaló cuando cambia ese número.
 
-Uso: python3 scripts/verificar.py   →   exit 0 = verde.
+Uso: python3 scripts/verificar.py [--contra <ref>]   →   exit 0 = verde.
 """
+import argparse
 import ast
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -35,6 +41,11 @@ except ImportError:
 
 RAIZ = Path(__file__).resolve().parent.parent
 ERRORES = []
+# Lo que el plugin entrega a quien lo instala: si cambia, cambia la versión.
+FUNCIONAL = (
+    "commands", "agents", "skills", "hooks", "templates", ".claude-plugin",
+    "scripts/sello.py", "scripts/guardia.py", "docs/documentacion/PRINCIPIOS.md",
+)
 
 
 def error(msg):
@@ -265,7 +276,42 @@ def verifica_evals():
                 error(f"{yml.relative_to(RAIZ)}: name '{nombre}' no coincide con la carpeta '{caso.name}'")
 
 
+def verifica_version(ref):
+    """Compara <ref> con lo que hay ahora en el árbol (en CI, el commit que se prueba)."""
+    def git(*args):
+        return subprocess.run(
+            ["git", "-C", str(RAIZ), "-c", "core.quotePath=false"] + list(args),
+            capture_output=True, encoding="utf-8", errors="replace",
+        )
+
+    if git("rev-parse", "--verify", "--quiet", ref + "^{commit}").returncode != 0:
+        error(f"--contra {ref}: ese commit no existe en este clon (¿falta historial? hace falta el clon completo)")
+        return
+    cambiados = sorted(set(
+        git("diff", "--name-only", ref, "--", *FUNCIONAL).stdout.splitlines()
+        + git("ls-files", "--others", "--exclude-standard", "--", *FUNCIONAL).stdout.splitlines()
+    ))
+    try:
+        antes = json.loads(git("show", f"{ref}:.claude-plugin/plugin.json").stdout).get("version")
+        ahora = json.loads((RAIZ / ".claude-plugin/plugin.json").read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError, AttributeError):
+        return  # sin manifiesto legible en una de las dos puntas no hay qué comparar (verifica_plugin ya avisa)
+    if cambiados and antes == ahora:
+        muestra = ", ".join(cambiados[:3]) + ("…" if len(cambiados) > 3 else "")
+        error(
+            f"versión sin subir: plugin.json sigue en {ahora} y desde {ref} cambió lo que el plugin entrega "
+            f"({len(cambiados)} archivo(s): {muestra}) — quien ya instaló stark solo recibe una copia nueva "
+            'cuando cambia "version": súbela.'
+        )
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Auto-verificación de stark. Sin opciones: las comprobaciones de siempre.")
+    parser.add_argument(
+        "--contra", metavar="REF",
+        help='además, falla si desde REF cambió lo que el plugin entrega y la "version" de plugin.json sigue igual',
+    )
+    args = parser.parse_args()
     verifica_frontmatter()
     verifica_fences()
     verifica_links()
@@ -274,6 +320,8 @@ def main():
     verifica_plugin()
     verifica_hooks()
     verifica_evals()
+    if args.contra:
+        verifica_version(args.contra)
     if ERRORES:
         print(f"❌ verificar.py: {len(ERRORES)} problema(s)")
         for e in ERRORES:

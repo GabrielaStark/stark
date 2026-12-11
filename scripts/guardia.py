@@ -9,10 +9,16 @@ Ese clic es la aprobación; el agente no puede darlo.
 
 Pide confirmación para:
 - sellar un documento o un lote (sello.py sellar-doc / sellar-lote);
-- `git push --no-verify` y cambios a core.hooksPath (saltan el candado);
+- `git push --no-verify` (también abreviado, como lo acepta git: --no-verif)
+  y cambios a core.hooksPath (saltan el candado);
 - crear, mover o borrar a mano tags stark-lote-*;
-- escribir en docs/.stark/ (receipts, exenciones de secretos, config): es
-  el registro de aprobaciones — lo escribe sello.py;
+- escribir, mover, borrar o cambiar permisos en docs/.stark/ (receipts,
+  exenciones de secretos, config): es el registro de aprobaciones — lo
+  escribe sello.py. Leerlo, o copiarlo hacia afuera, no pregunta;
+- lo mismo con el candado, en un proyecto stark: el hook pre-push (esté en
+  .git/hooks/, en .husky/ o donde diga core.hooksPath), su copia
+  stark-sello.py, y la copia y el workflow de CI (.github/). Los pone y los
+  mantiene sello.py (instalar-hook, instalar-ci), y eso no pregunta;
 - añadir a mano el marcador stark:no-secreto o un sello visible
   `> Aprobado por`;
 - apagar los hooks de Claude Code (`disableAllHooks`) desde un proyecto
@@ -22,12 +28,21 @@ En el modo que salta permisos nadie vería la pregunta: ahí no pregunta,
 NIEGA, y la persona lo hace desde su terminal.
 
 Límites (dichos de frente): es un guardia contra el descuido del agente, no
-un muro — un comando ofuscado lo esquiva. La verificación dura sigue siendo
-sello.py (hashes, hook pre-push, CI).
+un muro. Lee el texto de la llamada, sin ejecutar nada. Reconoce el comando
+detrás de `env`, `command`, `exec` o `sudo`, entre paréntesis o llaves, en un
+`if`, en un `bash -c '…'`, con la ruta en una variable o tras un `cd`; se le
+escapa lo que no está escrito ahí: un script propio (`bash cerrar.sh`, `npm
+run …`), `$(…)`, `xargs`, `find -exec`, un glob, un enlace simbólico, texto
+codificado, o core.hooksPath puesto por entorno o editando .git/config. De un
+intérprete (`python -c`, `node -e`) solo ve la escritura evidente al registro;
+el sello visible solo se vigila en Edit/Write; y en PowerShell mira más grueso
+(puede preguntar por una lectura). La verificación dura sigue siendo sello.py
+(hashes, hook pre-push, CI).
 
 Nunca rompe el flujo: ante cualquier entrada inesperada sale en 0 sin opinar.
 """
 import json
+import posixpath
 import re
 import shlex
 import sys
@@ -39,32 +54,50 @@ MOTIVO_HOOKS = (
     f"stark · `{APAGA_HOOKS}` apaga los hooks de Claude Code, este guardia incluido: el agente podría sellar "
     "sin que nadie confirme. Acepta solo si es una decisión tuya."
 )
+MOTIVO_CANDADO = (
+    "stark · esto toca el candado de sellos (el hook pre-push, su copia stark-sello.py o la verificación de CI), que instala y "
+    "mantiene sello.py: cambiado a mano, el push o el pull request pueden quedar SIN verificar. Acepta solo si es una decisión tuya."
+)
 MODO = ""  # permission_mode de la sesión; lo fija main()
 SELLO_VISIBLE_RE = re.compile(r"(?m)^> Aprobado por ")
 SELLAR_RE = re.compile(
     r"""(?:sello|stark-sello)\.py["']?\s+(sellar-doc|sellar-lote)\b"""
     r"""|\b(?:python[\d.]*|py)\s[^|;&\n]*?\s(sellar-doc|sellar-lote)\b"""
 )
-REGISTRO_RE = re.compile(r"\.stark[/\\]+(?:receipts|no-secretos\.txt|config\.json)")
+REGISTRO_RE = re.compile(r"\.stark(?:[/\\]+(?:receipts|no-secretos\.txt|config\.json)|/?$)")
+# Los archivos del candado, estén donde estén, y la carpeta de hooks entera. Ejecutar la copia no es tocarla.
+CANDADO_RE = re.compile(
+    r"""(?<![\w.-])(?:pre-push|stark-sello\.py|stark-sellos\.yml)(?![\w./-]|["']?\s+(?:instalar|verificar|sellar)-)"""
+    r"""|(?:^|/)(?:\.git/hooks|\.husky|\.githooks)/?$"""
+)
+# Comandos que cambian cualquiera de sus rutas, y los que solo escriben en la última (copiar hacia afuera es leer).
+MODIFICA = {"rm", "rmdir", "unlink", "shred", "truncate", "chmod", "chown", "mv", "tee", "touch", "ln", "dd",
+            "git rm", "git mv", "git checkout", "git restore", "set-content", "add-content", "clear-content",
+            "out-file", "new-item", "remove-item", "move-item", "rename-item", "del", "erase", "rd", "move", "ren", "ni"}
+COPIA = {"cp", "install", "rsync", "scp", "copy-item", "copy"}
+# Lo que va delante de un comando sin cambiar cuál es, y los shells que reciben otro comando como texto.
+PREFIJOS = {"env", "command", "exec", "sudo", "nohup", "time", "nice", "timeout", "xargs", "builtin", "export",
+            "local", "if", "then", "else", "elif", "do", "while", "until", "!", "{"}
+SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "eval"}
 ESCRIBE_RE = re.compile(
     r">|\btee\b|\bsed\b[^|;&\n]*\s-i|\brm\b|\bmv\b|\bcp\b|\btruncate\b|\bdd\b|\binstall\b"
     r"|\bpython[\d.]*\b|\bperl\b|\bnode\b"
 )
+# Un intérprete solo cuenta como escritura a lo vigilado si su código, a la vista, escribe.
+INTERPRETE_RE = re.compile(r"(?<![\w.])(?:python[\d.]*|py|perl|node|ruby)\b")
+ESCRIBE_CODIGO_RE = re.compile(
+    r"""write|unlink|\.remove|\.delete|rename|\.rm|shutil|(?:append|copy)File|[,=]\s*['"][wax][b+t]*['"]""")
 # Lo mismo, dicho en PowerShell (solo se mira cuando la herramienta es PowerShell).
 ESCRIBE_PS_RE = re.compile(
-    r"\b(?:Set|Add|Clear)-Content\b|\bOut-File\b|\b(?:New|Remove|Move|Copy|Rename)-Item\b"
-    r"|\b(?:del|erase|rd|rmdir|move|copy|ren|ni|py|pwsh|powershell)\b|::Write\w+\(",
+    r"\b(?:Set|Add|Clear)-Content\b|\bOut-File\b|\b(?:New|Remove|Move|Rename)-Item\b"
+    r"|\b(?:del|erase|rd|rmdir|move|ren|ni|py|pwsh|powershell)\b|::Write\w+\(",
     re.IGNORECASE,
 )
 # Lo que parece escritura y no lo es: mandar la salida a /dev/null o a otro
 # descriptor, y las verificaciones de sello.py (solo leen). Sin esto, mirar un
 # receipt con `2>/dev/null` pedía confirmación.
-INOCUO_RE = re.compile(
-    r"&?\d*>>?\s*(?:/dev/null|\$null)|\d*>&\d+"
-    r"|\b(?:python[\d.]*|py)\s[^|;&\n>]*?\sverificar-(?:doc|push|rango)\b[^|;&\n>]*"
-)
-SEPARADOR_RE = re.compile(r"&&|\|\||[;|&\n]")
-REDIRECCION_RE = re.compile(r"\d*>&\d*-?|&>>?")  # 2>&1, >&2, &>: no separan comandos
+INOCUO_RE = re.compile(r"&?\d*>>?\s*(?:/dev/null|\$null)|\d*>&\d+")
+VERIFICA_RE = re.compile(r"\b(?:python[\d.]*|py)\s[^|;&\n>]*?\sverificar-(?:doc|push|rango)\b[^|;&\n>]*")
 GIT_CON_VALOR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 TAG_SOLO_LECTURA = ("-l", "--list", "-n", "--contains", "--no-contains", "--points-at", "--merged", "--no-merged",
                     "--format", "--sort", "-v", "--verify")
@@ -77,36 +110,50 @@ def pregunta(motivo: str) -> None:
             " — Esta sesión corre en un modo que no pide confirmaciones, así que el agente no puede hacerlo: "
             "hazlo tú desde tu terminal, o cambia de modo y repite."
         )
-    print(json.dumps({
+    sys.stdout.buffer.write(json.dumps({  # en bytes UTF-8: la consola puede tener otra codificación (Windows)
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny" if sin_humano else "ask",
             "permissionDecisionReason": motivo,
         }
-    }, ensure_ascii=False))
+    }, ensure_ascii=False).encode("utf-8", errors="replace") + b"\n")
     sys.exit(0)
 
 
 def es_proyecto_stark(cwd: str) -> bool:
     try:
         carpeta = Path(cwd or ".").resolve()
-    except OSError:
+    except (OSError, ValueError):
         return False
     return any((c / "docs" / ".stark").is_dir() for c in (carpeta, *carpeta.parents))
 
 
-def palabras(texto: str) -> list:
+def tramos(comando: str) -> list:
+    """La línea de shell en comandos simples: [(palabras, destinos de sus `>`), …]. Respeta las comillas."""
+    texto = comando.replace("\n", " ; ")
+    lex = shlex.shlex(texto, posix=True, punctuation_chars=True)
+    lex.whitespace_split, lex.commenters = True, ""
     try:
-        return shlex.split(texto)
-    except ValueError:  # comillas sin cerrar: partición simple
-        return texto.split()
+        fichas = list(lex)
+    except ValueError:  # comillas sin cerrar: se parte sin mirarlas
+        fichas = re.findall(r"[();<>|&]+|[^\s();<>|&]+", texto)
+    salida, p, destinos, operador = [], [], [], ""
+    for f in fichas + [";"]:
+        if not f or f.strip("();<>|&"):  # una palabra: detrás de un `>` es el destino de la redirección
+            (destinos if ">" in operador else p).append(f)
+            operador = ""
+        else:  # puntuación: `>` y `<` siguen dentro del mismo comando; lo demás lo cierra
+            operador = f
+            if not set("<>") & set(f):
+                salida.append((p, destinos))
+                p, destinos = [], []
+    return salida
 
 
-def objetivo(comando: str, sub: str) -> str:
+def objetivo(resto: str) -> str:
     """El primer argumento posicional tras el subcomando: el documento o el id del lote."""
-    resto = palabras(SEPARADOR_RE.split(comando[comando.index(sub) + len(sub):])[0])
     salta = False
-    for p in resto:
+    for p in tramos(resto)[0][0]:
         if salta:
             salta = False
         elif p in ("--por", "--tests"):
@@ -116,12 +163,23 @@ def objetivo(comando: str, sub: str) -> str:
     return ""
 
 
+def vigilado(ruta: str, candado: str) -> None:
+    """Pregunta si `ruta` (o un texto que la nombra) es del registro de aprobaciones, o `candado` del candado."""
+    if REGISTRO_RE.search(ruta):
+        pregunta(
+            "stark · docs/.stark/ es el registro de aprobaciones (receipts, exenciones de secretos, ramas "
+            "protegidas): lo escribe sello.py. Tocarlo a mano falsea la evidencia."
+        )
+    if CANDADO_RE.search(candado):
+        pregunta(MOTIVO_CANDADO)
+
+
 def revisa_sellado(comando: str) -> None:
-    m = SELLAR_RE.search(comando)
+    m = "sellar-" in comando and SELLAR_RE.search(comando)
     if not m:
         return
     sub = m.group(1) or m.group(2)
-    que = objetivo(comando, sub) or "(sin identificar)"
+    que = objetivo(comando[m.end():]) or "(sin identificar)"
     if sub == "sellar-lote":
         pregunta(
             f"stark · APROBACIÓN — sellar el lote {que} deja constancia de que una PERSONA vio el software "
@@ -138,12 +196,33 @@ def revisa_sellado(comando: str) -> None:
     )
 
 
-def revisa_git(comando: str, en_stark: bool) -> None:
-    for tramo in SEPARADOR_RE.split(REDIRECCION_RE.sub(" ", comando)):
-        p = palabras(tramo)
-        while p and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", p[0]):  # VAR=valor al inicio
+def revisa_tramos(comando: str, donde: str, en_stark: bool, nivel: int = 0) -> None:
+    """Comando simple por comando simple: git que salta o falsea el candado, y escrituras a lo vigilado."""
+    variables = {}
+    for p, destinos in tramos(comando):
+        p, destinos = ([re.sub(r"\$\{?(\w+)\}?", lambda m: variables.get(m.group(1), m.group(0)), x) for x in lista]
+                       for lista in (p, destinos))
+        revisa_sellado(" ".join(p))
+        if p[:1] == ["for"] and p[2:3] == ["in"]:  # for f in a b c: $f es cualquiera de ellas
+            variables[p[1]] = " ".join(p[3:])[:500]
+        while p:  # fuera lo que va delante del comando: VAR=valor, env, exec, sudo, then, {… y sus opciones
+            m = re.match(r"([A-Za-z_][A-Za-z0-9_]*)=", p[0])
+            if m:  # se recuerda: la ruta o el comando pueden venir después como $VAR
+                variables[m.group(1)] = p[0][m.end():][:500]
+            elif p[0].rsplit("/", 1)[-1] not in PREFIJOS and p[0][:1] not in "-0123456789":
+                break
             p = p[1:]
-        if not p or p[0].replace("\\", "/").rsplit("/", 1)[-1].lower() not in ("git", "git.exe"):
+        nombre = re.sub(r"\.exe$", "", p[0].replace("\\", "/").rsplit("/", 1)[-1].lower()) if p else ""
+        if nombre in SHELLS and nivel < 3:  # bash -c '…', sh -lc '…', eval '…': lo de dentro se mira igual
+            c = next((i for i, a in enumerate(p) if re.match(r"-\w*c$", a)), len(p))
+            revisa_tramos(" ".join(p[1:] if nombre == "eval" else p[c + 1:c + 2]), donde, en_stark, nivel + 1)
+        if nombre in ("cd", "pushd", "set-location") and len(p) > 1:  # lo que sigue es relativo a esa carpeta
+            donde = posixpath.join(donde, p[1])
+        modifica = {nombre, " ".join([nombre] + p[1:2])} & MODIFICA or (
+            nombre in ("sed", "perl") and any(re.match(r"-\w*i|--in-place", a) for a in p[1:]))
+        for ruta in destinos + (p[1:] if modifica else p[-1:] if nombre in COPIA else []):
+            vigilado(posixpath.normpath(posixpath.join(donde, ruta)), ruta if en_stark else "")
+        if nombre != "git":
             continue
         sub, args, i = "", [], 1
         while i < len(p):
@@ -156,12 +235,12 @@ def revisa_git(comando: str, en_stark: bool) -> None:
             else:
                 sub, args = p[i], p[i + 1:]
                 break
-        if sub == "push" and "--no-verify" in args and en_stark:
+        if sub == "push" and en_stark and any(len(a) > 5 and "--no-verify".startswith(a) for a in args):
             pregunta(
                 "stark · `git push --no-verify` SALTA el candado: el código llegaría al remoto sin sello "
                 "y sin revisar secretos. Acepta solo si es una decisión tuya."
             )
-        if sub == "tag" and any("stark-lote-" in a for a in args) and not any(
+        if sub in ("tag", "update-ref") and any("stark-lote-" in a for a in args) and not any(
             a == f or a.startswith(f + "=") for a in args for f in TAG_SOLO_LECTURA
         ):
             pregunta(
@@ -179,16 +258,14 @@ def revisa_shell(comando: str, cwd: str, powershell: bool = False) -> None:
         comando = comando.replace("\\", "/")
     en_stark = es_proyecto_stark(cwd)
     revisa_sellado(comando)
-    revisa_git(comando, en_stark)
-    comando = INOCUO_RE.sub(" ", comando)
-    if ESCRIBE_RE.search(comando) or (powershell and ESCRIBE_PS_RE.search(comando)):
+    revisa_tramos(comando, cwd.replace("\\", "/"), en_stark)
+    comando = INOCUO_RE.sub(" ", VERIFICA_RE.sub(" ", comando) if "verificar-" in comando else comando)
+    ps = powershell and ESCRIBE_PS_RE.search(comando)
+    if ps or (INTERPRETE_RE.search(comando) and ESCRIBE_CODIGO_RE.search(comando)):
+        vigilado(comando, comando if en_stark and ps else "")  # código que escribe, o PowerShell: va el texto entero
+    if ps or ESCRIBE_RE.search(comando):
         if en_stark and APAGA_HOOKS in comando:
             pregunta(MOTIVO_HOOKS)
-        if REGISTRO_RE.search(comando):
-            pregunta(
-                "stark · docs/.stark/ es el registro de aprobaciones (receipts, exenciones de secretos, ramas "
-                "protegidas): lo escribe sello.py. Tocarlo a mano falsea la evidencia."
-            )
         if MARCADOR in comando:
             pregunta(
                 f"stark · `{MARCADOR}` exime una línea del candado de secretos. Esa decisión es de una persona: "
@@ -198,27 +275,29 @@ def revisa_shell(comando: str, cwd: str, powershell: bool = False) -> None:
 
 def revisa_archivo(entrada: dict, cwd: str) -> None:
     ruta = str(entrada.get("file_path") or entrada.get("notebook_path") or "").replace("\\", "/")
-    if "/docs/.stark/" in "/" + ruta:
+    rutas = f"/{ruta}\n" + (ruta and posixpath.normpath(posixpath.join(cwd, ruta)))  # como llega, y sin sus `..`
+    en_stark = es_proyecto_stark(cwd) or bool(ruta and es_proyecto_stark(str(Path(ruta).parent)))
+    if "/docs/.stark/" in rutas:
         pregunta(
             "stark · docs/.stark/ es el registro de aprobaciones (receipts, exenciones de secretos, ramas "
             "protegidas): lo escribe sello.py. Editarlo a mano falsea la evidencia."
         )
+    if en_stark and CANDADO_RE.search(rutas):
+        pregunta(MOTIVO_CANDADO)
     ediciones = entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]
     nuevo = "\n".join(str(e.get("content") or e.get("new_string") or "") for e in ediciones if isinstance(e, dict))
     viejo = "\n".join(str(e.get("old_string") or "") for e in ediciones if isinstance(e, dict))
     if "content" in entrada and ruta:  # Write: lo que había es el archivo entero
         try:
             viejo = Path(ruta).read_text(encoding="utf-8", errors="replace")
-        except OSError:
+        except (OSError, ValueError):
             viejo = ""
     if nuevo.count(MARCADOR) > viejo.count(MARCADOR):
         pregunta(
             f"stark · `{MARCADOR}` exime una línea del candado de secretos. Esa decisión es de una persona: "
             "acepta solo si confirmaste que NO es una credencial real."
         )
-    if nuevo.count(APAGA_HOOKS) > viejo.count(APAGA_HOOKS) and (
-        es_proyecto_stark(cwd) or (ruta and es_proyecto_stark(str(Path(ruta).parent)))
-    ):
+    if nuevo.count(APAGA_HOOKS) > viejo.count(APAGA_HOOKS) and en_stark:
         pregunta(MOTIVO_HOOKS)
     if len(SELLO_VISIBLE_RE.findall(nuevo)) > len(SELLO_VISIBLE_RE.findall(viejo)):
         pregunta(
@@ -230,7 +309,7 @@ def revisa_archivo(entrada: dict, cwd: str) -> None:
 def main() -> None:
     global MODO
     try:
-        datos = json.load(sys.stdin)
+        datos = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace"))  # UTF-8, diga lo que diga el locale
         MODO = str(datos.get("permission_mode") or "")
         herramienta = datos.get("tool_name")
         entrada = datos.get("tool_input") or {}

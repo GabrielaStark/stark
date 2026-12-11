@@ -1,6 +1,7 @@
 ---
 name: sdd-requirements-mantenimiento
-description: Use this skill whenever generating, validating, or editing a requirements.md file for the SDD MAINTENANCE pipeline (adding a feature to a production system without breaking it). Defines the canonical structure (Contexto, Surface of Contact, Invariantes Preservadas, Requirements del delta), EARS notation rules (English, SHALL only, same as sdd-requirements), and the mandatory validation checklist. Trigger whenever the task involves transforming a feature intent.md + production code into a delta-scoped requirements.md for maintenance. NOT for greenfield or brownfield-rewrite — use sdd-requirements for those.
+description: "Reglas del requirements.md de mantenimiento (delta, Surface of Contact, Invariantes Preservadas, ruta corta o completa, checklist). Aplica al generarlo, editarlo o revisarlo."
+user-invocable: false
 ---
 
 # SDD Requirements Mantenimiento — Constitución
@@ -214,7 +215,8 @@ Ver `${CLAUDE_PLUGIN_ROOT}/skills/sdd-requirements/SKILL.md` §3-4 para los deta
 - Al inicio del análisis, el agente evalúa los criterios de DECISIONES.md B-D13 y propone `ruta: corta` o `ruta: completa` en la línea `> Ruta:`, con justificación explícita de superficie tocada (qué toca de la lista COMPLETO, o por qué no toca nada).
 - El humano confirma la ruta en el gate. Puede subirla a completa; nunca bajarla a corta.
 - **Solo presentación** (B-D13): un cambio que el usuario final ve pero que es solo textos fijos, estilos, imágenes, o el acomodo de lo que ya está en pantalla va por `ruta: corta` — dilo así en la justificación. Mostrar un dato del sistema que antes no se veía NO es presentación. Si la vista tocada no tiene Shield, la primera tarea de `## Tasks por riesgo` lo construye. Ante la duda, completa.
-- En **ruta corta**, este MISMO `requirements.md` incorpora dos secciones adicionales al final — `## Encaje de diseño` (cómo entra el delta respetando la arquitectura existente como inmutable: componentes tocados, contratos, errores; versión reducida del design delta) y `## Tasks por riesgo` (Regression Shield primero → delta → No-Regression Validation al final, con la misma anatomía de tarea de `sdd-tasks-risk`) — y el gate único aprueba el documento completo. No existe template separado: la variante se documenta aquí y en un comentario de `${CLAUDE_PLUGIN_ROOT}/templates/requirements-mantenimiento.md`.
+- En **ruta corta**, este MISMO `requirements.md` incorpora dos secciones adicionales al final — `## Encaje de diseño` (cómo entra el delta respetando la arquitectura existente como inmutable: componentes tocados, contratos, errores; versión reducida del design delta) y `## Tasks por riesgo` (Regression Shield primero → delta → No-Regression Validation al final; cada tarea con la anatomía de `sdd-tasks-risk`: `- [ ] N. [Verbo] [objeto]`, sub-pasos, `Criterio de hecho:` y pie `_Requirements: X.Y_ | _Invariants: I.A_`) — y el gate único aprueba el documento completo. No existe template separado: la variante se documenta aquí y en un comentario de `${CLAUDE_PLUGIN_ROOT}/templates/requirements-mantenimiento.md`.
+- En ruta corta el documento es **proporcional al cambio**: conserva todas las secciones obligatorias y sus encabezados, pero cada una dice solo lo que este cambio necesita; donde no hay nada que preservar o decidir, una línea ("Ninguna: …"); nada se repite entre secciones. Objetivo: que se revise en dos o tres minutos (orientativo: una página, ~60 líneas, para un cambio de solo presentación).
 - Lo que la ruta corta jamás recorta: Regression Shield primero y No-Regression Validation al final.
 
 ## 5. Ejemplos comparados
@@ -260,11 +262,11 @@ módulo nuevo dentro del existente. Pedido por: Andrea (contadora líder).
 
 ## Invariantes Preservadas
 
-1. **I.1** — El endpoint `GET /api/reports/:id` sin `?format=pdf` sigue retornando JSON con el mismo shape de hoy.
+1. **I.1** (`inferida`) — El endpoint `GET /api/reports/:id` sin `?format=pdf` sigue retornando JSON con el mismo shape de hoy.
    <!-- source: src/reports/ReportController.java:45-78 -->
-2. **I.2** — Los reportes en pantalla (formato HTML) renderizan idénticos antes y después del feature.
+2. **I.2** (`inferida`) — Los reportes en pantalla (formato HTML) renderizan idénticos antes y después del feature.
    <!-- source: src/reports/ReportRenderer.java; tests: ReportRendererTest -->
-3. **I.3** — La autorización por rol no cambia: solo `ADMIN` y `ACCOUNTANT` ven reportes.
+3. **I.3** (`inferida`) — La autorización por rol no cambia: solo `ADMIN` y `ACCOUNTANT` ven reportes.
    <!-- source: src/auth/RoleGuard.java:88-102 -->
 
 ## Requirements (del delta)
@@ -296,7 +298,8 @@ Antes de declarar el `requirements.md` de mantenimiento terminado, ejecutar ment
 - [ ] Existe sección `## Requirements (del delta)` con al menos un `### Requirement N`.
 - [ ] Existe sección `## Out of Scope (del feature)`.
 - [ ] Si algún Requirement modifica comportamiento existente, existe `## Behavior Replaced` con referencia a código y motivación (§4.3).
-- [ ] Existe la línea `> Ruta: [corta|completa]` con justificación de superficie tocada; si es corta, cumple los cuatro criterios de B-D13 (o es su caso de solo presentación) y el documento incorpora `## Encaje de diseño` y `## Tasks por riesgo`.
+- [ ] Existe la línea `> Ruta: [corta|completa]` con justificación de superficie tocada; si es corta, cumple los cuatro criterios de B-D13 (o es su caso de solo presentación) y el documento incorpora `## Encaje de diseño` y `## Tasks por riesgo`, con cada tarea en su anatomía (`Criterio de hecho:` y pie `_Requirements: …_ | _Invariants: …_`).
+- [ ] Si es ruta corta, el documento es proporcional al cambio (§4.6): nada repetido entre secciones; lo que no aplica, en una línea.
 - [ ] Cada invariante muestra su estado (`confirmada` | `inferida`); ninguna regla `en-duda` aparece como Invariante Preservada.
 - [ ] Existe `## Decisiones sobre hallazgos en-duda` sin filas sin decisión (o con "Sin hallazgos en-duda en la superficie de este feature").
 
@@ -349,7 +352,7 @@ Si en el repo existen los artefactos:
 El agente DEBE leerlos como sustrato antes de inferir Surface of Contact e Invariantes. De `REGLAS_DE_NEGOCIO.md` hereda además el estado de procedencia de cada regla (`confirmada` / `inferida` / `en-duda`) — ver §4.5. Estos archivos no se duplican en el requirements.md — se **referencian** cuando aplique:
 
 ```markdown
-1. **I.4** — Las reglas de validación de RFC documentadas en `docs/REGLAS_DE_NEGOCIO.md` §5 se preservan sin cambios.
+1. **I.4** (`inferida`) — Las reglas de validación de RFC documentadas en `docs/REGLAS_DE_NEGOCIO.md` §5 se preservan sin cambios.
    <!-- source: src/validators/RfcValidator.java; ver REGLAS_DE_NEGOCIO.md §5 -->
 ```
 

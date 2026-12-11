@@ -1,6 +1,7 @@
 ---
 name: sdd-tasks-risk
-description: "Use this skill whenever generating, validating, or editing a tasks.md file for the SDD MAINTENANCE pipeline (adding a feature to a production system). Defines task anatomy (checkbox, sequential number, action verb, sub-steps, references, EARS + invariant traceability footer), the canonical risk-ordered structure (Regression Shield FIRST → Data Model Delta → Backend Delta → API Delta → Frontend Delta → Integration → E2E → Documentation → No-Regression Validation LAST), the five operational rules, useful patterns (spike, regression test creation, integration tasks, optional tasks), execution discipline (batched execution: one lote of contiguous same-section tasks per session, human review per lote; Regression Shield and No-Regression Validation always run alone), and the mandatory validation checklist. Trigger whenever the task involves transforming an approved delta design.md into a tasks.md for maintenance. NOT for greenfield or brownfield-rewrite — use sdd-tasks for those."
+description: "Reglas del tasks.md de mantenimiento (anatomía de tarea con trazabilidad doble, orden por riesgo de regresión, ejecución por lotes, checklist). Aplica al generarlo, editarlo o revisarlo."
+user-invocable: false
 ---
 
 # SDD Tasks Risk — Constitución

@@ -20,6 +20,8 @@ Enruta según el caso de uso:
 - NUEVO / REINGENIERÍA → Use the disenador-arquitecto subagent to produce `docs/design.md`.
 - MANTENIMIENTO → Use the disenador-delta-mantenimiento subagent to produce `docs/features/$ARGUMENTS/design.md`, diseñando solo el delta sobre la arquitectura heredada e inmutable.
 
+Si el agente devuelve preguntas, muéstraselas al humano tal cual, numeradas; espera su respuesta y **reanuda a ese mismo agente** con ella — no lances uno nuevo: perdería lo ya leído.
+
 El campo `delivery_strategy` del Overview del design (`vertical` por defecto | `layered`) gobierna cómo se descompondrá en la Fase 5; déjalo explícito. Aplica solo a construcción (nuevo/reingeniería): en mantenimiento el orden es siempre por riesgo de regresión y el design delta no lo declara.
 
 Gate humano: nada avanza sin la aprobación del design producido. Preséntalo y dile al humano cómo se aprueba: **invocando la fase siguiente** (`/stark:tasks`) — avanzar es aprobar — o diciéndolo ahora. Si lo aprueba ahora, sella el documento: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sello.py" sellar-doc <ruta-del-design>` — queda a nombre de su identidad de git (si sello avisa que esa identidad es la de un agente, pregúntale su nombre una vez y pásalo con `--por "<nombre>"`). Claude Code le pedirá confirmar el sellado: **ese clic es su firma** — no pidas además un "apruebo" por escrito, y nunca selles por iniciativa propia. El sello estampa `> Aprobado por ...` en el header y genera el receipt (sha256 del contenido aprobado) en `docs/.stark/receipts/` — commitea documento y receipt juntos. El receipt queda encadenado al requirements vigente: si este se re-aprueba después, el design deja de verificar hasta revisarlo. Sin receipt válido, el documento no cuenta como aprobado.

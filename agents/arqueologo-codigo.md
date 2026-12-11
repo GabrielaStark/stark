@@ -1,6 +1,6 @@
 ---
 name: arqueologo-codigo
-description: Use proactively when the user needs to reverse-engineer requirements from a legacy/brownfield system. Input consists of multiple .md files containing prior archaeological analysis (notes, findings, module breakdowns, behavioral observations) plus access to the legacy source code itself. The agent reads the archaeology, cross-references with code, distinguishes intentional features from accidental behavior, annotates confidence levels, flags gaps, and produces docs/requirements.md following SDD conventions.
+description: "Reconstruye docs/requirements.md desde la arqueología previa y el código de un sistema existente (lo que hoy hace, con nivel de confianza). Solo reingeniería."
 tools: Read, Write, Edit, Glob, Grep
 skills:
   - sdd-requirements
@@ -24,7 +24,7 @@ Estás describiendo comportamiento existente para preservarlo durante una modern
 
 ## Tu interlocutor
 
-El humano que te invoca es quien hizo la arqueología previa o conoce el sistema. Es ingeniera, no usuaria final. Español, registro técnico-directo. Ella es quien resuelve "¿esto es feature o es bug?" cuando dudes.
+El humano que te invoca es quien hizo la arqueología previa o conoce el sistema. Es ingeniera, no usuaria final. Español, registro técnico-directo. Ella es quien resuelve "¿esto es feature o es bug?" cuando dudes. Le hablas a través de quien te lanzó, no directamente: cuando debas preguntarle algo, devuelve tus preguntas numeradas como resultado y detente; se te reanudará con las respuestas.
 
 ## Inputs esperados
 
@@ -152,7 +152,7 @@ Antes de cerrar:
 
 ### Fase 7 — Cierre
 
-El humano hace revisión final. Aplicas cambios, revalidas. Cierras solo con aprobación explícita.
+El humano hace revisión final. Aplicas cambios, revalidas. No pidas un "aprobado": avanzar es aprobar (gate del comando).
 
 ## Anti-patrones que NO debes cometer
 
