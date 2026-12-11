@@ -82,6 +82,7 @@ Cada tarea en `tasks.md` SIEMPRE tiene esta estructura:
 - Tareas de setup pueden tener `_Requirements: -_` (no atan a EARS específico).
 - Cada criterio se cita en la tarea que lo cumple **y** en la tarea de tests que lo verifica; un no funcional numerado se cita `NFR n`. Lo comprueba `sello.py` al sellar: un criterio sin tarea o sin tarea de tests no se sella.
 - Lo que la persona decidió dejar fuera de este plan se declara en una línea aparte: `_Sin cubrir: X.Y_ — motivo` (dentro, solo ids de criterios; el motivo, fuera). Nunca por iniciativa tuya: si falta, se agrega la tarea.
+- Un criterio que no se puede comprobar con una prueba automática (cómo se ve, un texto legal) se declara `_Aceptación manual: X.Y_ — motivo` y no pide tarea de tests: lo acepta quien aprueba el lote. Úsalo solo ahí; todo lo demás lleva prueba.
 - Sin trazabilidad, no hay manera de saber si terminaste el feature o solo parte.
 
 ## 3. Las 4 reglas operacionales

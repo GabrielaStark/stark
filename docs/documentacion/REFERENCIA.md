@@ -713,6 +713,10 @@ Rompe siempre, sin excepción:
 
 **Regla de oro:** lote por rebanada vertical (o por capa en `layered`), revisión por lote. Junta las tareas de un mismo Slice en una conversación; revisa el resultado antes de marcar `[x]`. Si dudas si dos tareas van juntas, pregúntate: **"¿necesito ver el resultado de la primera antes de que empiece la segunda?"** Si la respuesta es sí, van en conversaciones separadas.
 
+### Evidencia por criterio al cerrar el lote
+
+El agente nombra cada prueba con el criterio que demuestra (`test('[1.2] …')`) y, al sellar, `sellar-lote --tests "<suite>" --tareas <tareas del lote>` exige que cada criterio que prueban las tareas del lote tenga una prueba así que pase sobre ese commit, o que el plan lo declare `_Aceptación manual:_` (tu firma del lote lo acepta). Si falta alguno, lo nombra y no sella. Sin sellar: `sello.py evidencia <id> --tareas <lista>`. Aplica a planes aprobados desde la 2.6; los anteriores se sellan como siempre.
+
 ### Cuándo terminaste el feature
 
 **Nuevo / reingeniería** — cuando se cumplen **LAS TRES condiciones:**

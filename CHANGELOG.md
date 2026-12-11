@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.7.0 — cada criterio del lote con su prueba · 2026-12-11
+
+Mismos comandos y mismos gates; ningún paso nuevo para ti.
+
+**Qué cambia.** Al cerrar un lote, cada criterio que prueban sus tareas debe tener una prueba que lleve su número en el nombre (`test('[1.2] …')`) y que pase sobre ese commit — la suite ya la corre el sello —, o estar declarado de aceptación manual en el plan. Si falta alguno, el sello lo nombra y el lote queda pendiente. El agente lo comprueba antes de enseñarte el lote (`sello.py evidencia`), así que normalmente no lo ves.
+
+- **Aceptación manual, sin pasos extra.** Lo que no se puede probar en automático se declara en el plan (`_Aceptación manual: 3.2_` y el motivo); tu firma del lote es la aceptación, y el tag lo registra.
+- **El tag del lote guarda la evidencia:** qué prueba respalda cada criterio.
+
+**Qué no cambia.** Planes aprobados antes de la 2.6 y lotes sin `--tareas` se sellan como siempre (sin `--tareas` sale una línea de aviso). El candado de push no cambia.
+
+**Límite.** Comprueba que la prueba existe, nombra el criterio y pasó; no que de verdad lo verifique.
+
 ## 2.6.0 — ningún requisito sin plan ni sin prueba · 2026-12-11
 
 Mismos comandos y mismos gates; ningún paso nuevo para ti.

@@ -900,6 +900,95 @@ def cobertura_de_requisitos(base):
     cierto("fuera de un proyecto stark, calla", al_terminar(cwd=fuera) == "")
 
 
+def evidencia_por_criterio(base):
+    print("— Evidencia por criterio: el lote se sella si cada criterio que prueba tiene una prueba que lo nombra y pasó —")
+    repo = nuevo_repo(base, "proyecto-evidencia")
+    (repo / "docs/requirements.md").write_text(REQ_COBERTURA)
+    (repo / "docs/design.md").write_text("# Design: demo\n\n> Estado: PENDIENTE\n\nx\n")
+    (repo / "docs/tasks.md").write_text(plan())
+    (repo / "test").mkdir()
+    (repo / "test/login.test.js").write_text(
+        "test('[1.1] credenciales válidas crean sesión', () => {});\n"
+        "test.skip('[1.2] credenciales inválidas', () => {});\n"
+        "const datos = [1.5, 2];\n"
+    )
+    (repo / "src.js").write_text("module.exports = 1;\n")
+    commit_todo(repo, "inicial")
+    for doc in ("requirements", "design", "tasks"):
+        caso(f"sellar {doc}", sello(repo, "sellar-doc", f"docs/{doc}.md", "--por", "Gabriela"), True)
+    commit_todo(repo, "plan aprobado")
+
+    r = sello(repo, "evidencia", "1", "--tareas", "2-3")
+    cierto("una prueba omitida (skip) no cuenta: falta 1.2", r.returncode == 1 and "sin una prueba que los nombre: 1.2" in r.stdout, r.stdout)
+    r = sello(repo, "sellar-lote", "1", "--por", "Gabriela", "--tests", "touch corrio.txt", "--tareas", "2-3")
+    cierto("…y sellar-lote lo deja pendiente, sin tag y sin correr la suite",
+           r.returncode == 1 and not run(["git", "tag", "-l", "stark-lote-1"], repo).stdout.strip()
+           and not (repo / "corrio.txt").exists(), r.stdout)
+    (repo / "test/login.test.js").write_text(
+        "test('[1.1] credenciales válidas crean sesión', () => {});\n"
+        "# una prueba en otro lenguaje, nombrada en un comentario de su línea\n"
+        "def test_rechazo(): pass  # [1.2]\n"
+    )
+    commit_todo(repo, "prueba de 1.2")
+    r = sello(repo, "evidencia", "1", "--tareas", "2-3")
+    cierto("con cada criterio nombrado, `evidencia` dice qué prueba respalda cada uno",
+           r.returncode == 0 and "1.1 → test/login.test.js" in r.stdout and "1.2 → test/login.test.js" in r.stdout, r.stdout)
+    r = sello(repo, "sellar-lote", "1", "--por", "Gabriela", "--tests", "true", "--tareas", "2-3")
+    tag = run(["git", "tag", "-l", "--format=%(contents)", "stark-lote-1"], repo).stdout
+    cierto("se sella y el tag guarda la evidencia por criterio",
+           r.returncode == 0 and "Evidencia por criterio: 1.1 → test/login.test.js; 1.2 → test/login.test.js" in tag, r.stdout + tag)
+    r = sello(repo, "evidencia", "2", "--tareas", "4")
+    cierto("el lote 2 (4a y 4b): sin pruebas de 2.1 ni NFR 1, lo dice", r.returncode == 1 and "2.1, NFR 1" in r.stdout, r.stdout)
+    (repo / "test/citas.spec.js").write_text("it('[2.1, NFR 1] guarda al paciente y retiene la nota', () => {});\n")
+    (repo / "src.js").write_text("module.exports = 2;\n")
+    commit_todo(repo, "lote 2")
+    r = sello(repo, "sellar-lote", "2", "--por", "Gabriela", "--tests", "true", "--tareas", "4")
+    cierto("una prueba puede nombrar varios criterios", r.returncode == 0, r.stdout)
+    (repo / "src.js").write_text("module.exports = 3;\n")
+    commit_todo(repo, "lote 3")
+    r = sello(repo, "sellar-lote", "3", "--por", "Gabriela", "--tests", "true")
+    cierto("sin --tareas no se adivina: sella y avisa en una línea que no se comprobó",
+           r.returncode == 0 and "evidencia por criterio NO comprobada: falta `--tareas`" in r.stdout, r.stdout)
+    (repo / "src.js").write_text("module.exports = 4;\n")
+    commit_todo(repo, "lote 4")
+    r = sello(repo, "sellar-lote", "4", "--por", "Gabriela", "--tests", "true", "--tareas", "99")
+    cierto("unas --tareas que no existen en el plan: tampoco bloquea, lo dice", r.returncode == 0 and "no nombra tareas" in r.stdout, r.stdout)
+    r = sello(repo, "evidencia", "5", "--tareas", "1")
+    cierto("un lote sin tareas de pruebas (el esqueleto): nada que comprobar", r.returncode == 0 and "sin criterios que comprobar" in r.stdout, r.stdout)
+
+    print("— Evidencia por criterio: aceptación manual declarada en el plan —")
+    manual = nuevo_repo(base, "proyecto-evidencia-manual")
+    (manual / "docs/requirements.md").write_text(REQ_COBERTURA)
+    (manual / "docs/design.md").write_text("# Design: demo\n\n> Estado: PENDIENTE\n\nx\n")
+    (manual / "docs/tasks.md").write_text(plan(pacientes="2.1, NFR 1", tests_pacientes="2.1") + "\n_Aceptación manual: NFR 1_ — se revisa la política de retención con la dueña.\n")
+    (manual / "test").mkdir()
+    (manual / "test/a.test.js").write_text("test('[1.1, 1.2] login', () => {});\ntest('[2.1] alta', () => {});\n")
+    commit_todo(manual, "inicial")
+    r = sello(manual, "cobertura", "docs/tasks.md")
+    cierto("en el plan, un criterio de aceptación manual no pide tarea de pruebas, y el resumen lo dice",
+           r.returncode == 0 and "de aceptación manual: NFR 1" in r.stdout, r.stdout)
+    for doc in ("requirements", "design", "tasks"):
+        caso(f"sellar {doc}", sello(manual, "sellar-doc", f"docs/{doc}.md", "--por", "Gabriela"), True)
+    commit_todo(manual, "plan aprobado")
+    r = sello(manual, "sellar-lote", "2", "--por", "Gabriela", "--tests", "true", "--tareas", "4a-4b")
+    tag = run(["git", "tag", "-l", "--format=%(contents)", "stark-lote-2"], manual).stdout
+    cierto("al sellar el lote, la firma de quien aprueba es la aceptación, y el tag lo registra",
+           r.returncode == 0 and "NFR 1 → aceptación manual" in tag and "2.1 → test/a.test.js" in tag, r.stdout + tag)
+
+    print("— Evidencia por criterio: lo anterior a la 2.6 no se toca —")
+    viejo = nuevo_repo(base, "proyecto-evidencia-viejo")
+    (viejo / "docs/requirements.md").write_text(REQ_COBERTURA)
+    (viejo / "docs/tasks.md").write_text("# Tasks: a mano\n\n> Estado: PENDIENTE\n\n- [ ] 1. Implementar todo\n- [ ] 2. Tests de todo\n")
+    (viejo / "src.js").write_text("1\n")
+    commit_todo(viejo, "inicial")
+    caso("sellar requirements", sello(viejo, "sellar-doc", "docs/requirements.md", "--por", "Gabriela"), True)
+    caso("sellar tasks", sello(viejo, "sellar-doc", "docs/tasks.md", "--por", "Gabriela"), True)
+    commit_todo(viejo, "plan")
+    r = sello(viejo, "sellar-lote", "1", "--por", "Gabriela", "--tests", "true", "--tareas", "1-2")
+    cierto("un plan aprobado sin la comprobación de cobertura: el lote se sella como siempre, sin avisos",
+           r.returncode == 0 and "evidencia" not in r.stdout.lower().replace("evidencia viaja", ""), r.stdout)
+
+
 def identidad(base):
     print("— Quién aprueba: la identidad de git, nunca la de un agente —")
     repo = nuevo_repo(base, "proyecto-identidad")
@@ -1507,6 +1596,7 @@ def guardia(base):
     bash("y con la ruta en una variable", 'S=/plugin/scripts/sello.py; python3 "$S" sellar-lote 4', True)
     bash("verificar-doc no pregunta", 'python3 "/plugin/scripts/sello.py" verificar-doc docs/requirements.md', False)
     bash("comprobar la cobertura (solo lee) tampoco", 'python3 "/plugin/scripts/sello.py" cobertura docs/tasks.md', False)
+    bash("ni comprobar la evidencia de un lote", 'python3 "/plugin/scripts/sello.py" evidencia 3 --tareas 4-7', False)
     bash("buscar la palabra sellar-doc no pregunta", "grep -rn sellar-doc README.md", False)
     bash("correr la suite no pregunta", "python3 scripts/test_sello.py", False)
     bash("git push normal no pregunta", "git push -u origin main", False)
@@ -2426,6 +2516,7 @@ def main():
         fugas_realistas(base)
         cadena_y_evidencia(base)
         cobertura_de_requisitos(base)
+        evidencia_por_criterio(base)
         identidad(base)
         ramas_de_trabajo(base)
         cualquier_ref(base)

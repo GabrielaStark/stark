@@ -86,6 +86,7 @@ Cada tarea en `tasks.md` SIEMPRE tiene esta estructura:
 - `_Invariants:_` lista las invariantes que la tarea afecta o blinda. Puede ser `-` si la tarea no toca código existente.
 - Cada criterio del delta se cita en la tarea que lo cumple **y** en la tarea de tests que lo verifica (un no funcional numerado, como `NFR n`); cada invariante, en al menos una tarea. Lo comprueba `sello.py` al sellar.
 - Lo que la persona decidió dejar fuera de este plan se declara en una línea aparte: `_Sin cubrir: X.Y_ — motivo` (dentro, solo ids de criterios; el motivo, fuera). Nunca por iniciativa tuya: si falta, se agrega la tarea.
+- Un criterio que no se puede comprobar con una prueba automática (cómo se ve, un texto legal) se declara `_Aceptación manual: X.Y_ — motivo` y no pide tarea de tests: lo acepta quien aprueba el lote. Úsalo solo ahí; todo lo demás lleva prueba.
 - **Mínimo uno de los dos debe tener referencia** en tareas de implementación, modificación o blindaje. Excepción documentada: las tareas estructurales — el gate de suite del Regression Shield, los Spikes y las de Documentation — pueden llevar ambos `-`.
 
 ## 3. Las 5 reglas operacionales

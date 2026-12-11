@@ -77,6 +77,16 @@ El `tasks.md` deja algo del requirements sin cubrir, y el mensaje dice qué: un 
 
 `sello.py cobertura <tasks.md>` lo comprueba sin sellar. No aplica en ruta corta ni a documentos sin la numeración del método. Los planes sellados antes de la 2.6 siguen valiendo: la cobertura se exige al sellar o re-sellar.
 
+### "El sello del lote dice: 'criterios sin una prueba que los nombre'"
+
+Un criterio que prueban las tareas del lote no tiene una prueba que lleve su número, o la que lo tiene está omitida (`skip`).
+
+1. Lo normal es que no lo veas: el agente lo comprueba (`sello.py evidencia`) antes de enseñarte el lote.
+2. Se resuelve nombrando la prueba que ya lo demuestra — `[1.2]` en su nombre, o en un comentario en su misma línea — o escribiendo la que falta.
+3. Si ese criterio no se puede probar en automático (cómo se ve algo, un texto legal), se declara en el plan `_Aceptación manual: 1.2_` con su motivo. Es un cambio al plan: se re-aprueba.
+
+Sin `--tareas`, o en planes aprobados antes de la 2.6, el lote se sella como siempre.
+
 ### "git me bloquea el push (código sin sellar / working tree sucio)"
 
 El hook pre-push revisa cada commit que llega a una rama protegida — `main`, `master` y la principal del remoto — y solo deja pasar código sellado (los pushes que solo tocan documentación pasan libres — aunque el candado de secretos sí los revisa, ver la entrada siguiente — y el candado se activa con el primer sello).

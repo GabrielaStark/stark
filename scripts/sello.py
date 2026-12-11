@@ -28,6 +28,16 @@ Los sellos visibles en Markdown son cortesía de lectura; la autoridad es esto:
   método (ruta corta, formato propio) no aplica: nunca bloquea por no
   entender. Comprueba lo que los footers DECLARAN, no que el test afirme
   el criterio.
+- Evidencia por criterio (`sellar-lote --tests … --tareas 4-7`): cada
+  criterio que citan las tareas de pruebas del lote debe tener una prueba
+  versionada que lo nombre (`[1.2]` en su nombre o en su línea, sin
+  skip) — la suite que la contiene corre sobre el commit y debe pasar —,
+  o estar declarado `_Aceptación manual:_` en el plan: la firma de quien
+  aprueba el lote es la aceptación. Si falta, nombra el criterio y no
+  sella; el tag guarda qué prueba respalda cada uno. Solo para planes
+  aprobados con la cobertura (2.6+); sin `--tareas`, avisa y no bloquea.
+  Límite: comprueba que la prueba existe, nombra el criterio y pasó, no
+  que de verdad lo verifique.
 - Firma de origen: el PRIMER sello del repo deja docs/.stark/STARK.md — una
   nota de atribución de una sola vez (qué herramienta elaboró el proyecto)
   para quien lo mantenga. Si el dueño del proyecto la elimina, no se regenera.
@@ -119,6 +129,7 @@ Uso:
   python3 sello.py sellar-doc <artefacto.md> [--por "Nombre"] [--re-sellar]
   python3 sello.py verificar-doc <artefacto.md>
   python3 sello.py sellar-lote <id> [--por "Nombre"] [--tests "<cmd>"] [--invariantes]
+  python3 sello.py evidencia <id> --tareas <lista>
   python3 sello.py verificar-push [--remoto <nombre>] [--url <url>]
   python3 sello.py verificar-rango <base> <head>
   python3 sello.py instalar-hook
@@ -472,12 +483,13 @@ def motivo_invalido(rel: str, raiz: Path, visitados: tuple = ()) -> "str | None"
 # formato del método no opina (None): nunca bloquea por no entender.
 REQUISITO_RE = re.compile(r"Requirement\s+(\d+)\b", re.I)
 ZONAS = (("nfr", re.compile(r"Non-Functional Requirements\b", re.I)), ("inv", re.compile(r"Invariantes Preservadas\b", re.I)))
-TAREA_RE = re.compile(r"\s*[-*]\s+\[[^\]]?\]\s+\d+(?:\.\d+)*[a-z]?[.)]?\s+(.*)")
+TAREA_RE = re.compile(r"\s*[-*]\s+\[[^\]]?\]\s+(\d+(?:\.\d+)*[a-z]?)[.)]?\s+(.*)")
 # Una tarea que verifica, por los títulos que el método les da: `Tests …`, `Blindar …`, `Validar …`, `Verificar …`.
 TAREA_PRUEBA_RE = re.compile(r"\b(tests?|pruebas?|blindar|validar|verificar|e2e)\b", re.I)
 FOOTER = r"[_*]{{1,2}}{}:[_*]{{0,2}}\s*([^_*|\n]*)"  # `_Requirements: 1.1, 1.2_` (y con asteriscos)
 HASTA = r"\s*(?:[-–—]|\.{2,}|\ba\b|\bal\b|\bhasta\b)\s*"
 NFR = r"NFR[\s\-_.]?"
+MANUAL = "Aceptaci[oó]n manual"  # `_Aceptación manual: 3.2_ — motivo`: lo que se acepta mirándolo, no con una prueba
 
 
 def lineas_utiles(ruta: Path):
@@ -534,18 +546,21 @@ def ids_del_requirements(ruta: Path) -> "tuple[list, list, list]":
 
 
 def tareas_del_plan(ruta: Path) -> "tuple[list, str]":
-    """([título, `_Requirements:` | None, `_Invariants:` | None] por tarea, lo declarado en `_Sin cubrir:`)."""
-    tareas, fuera = [], []
+    """([título, `_Requirements:` | None, `_Invariants:` | None, número] por tarea, lo declarado en `_Sin cubrir:`).
+    Lo declarado en `_Aceptación manual:` queda en `tareas_del_plan.manual` (lo lee `cobertura`)."""
+    tareas, fuera, manual = [], [], []
     for linea in lineas_utiles(ruta):
         fuera += re.findall(FOOTER.format("Sin cubrir"), linea)
+        manual += re.findall(FOOTER.format(MANUAL), linea)
         m = TAREA_RE.match(linea)
         if m:
-            tareas.append([m.group(1), None, None])
+            tareas.append([m.group(2), None, None, m.group(1)])
         elif tareas:
             for i, clave in ((1, "Requirements"), (2, "Invariants")):
                 footer = re.search(FOOTER.format(clave), linea)
                 if footer and tareas[-1][i] is None:
                     tareas[-1][i] = footer.group(1)
+    tareas_del_plan.manual = ",".join(manual)
     return tareas, ",".join(fuera)
 
 
@@ -600,6 +615,8 @@ def cobertura(tasks: Path) -> "tuple[str, list] | None":
         return f"{n} {uno if n == 1 else varios}"
 
     todos, probados = citados(1), citados(1, solo_pruebas=True)
+    manuales = citas(tareas_del_plan.manual, estricto=True)
+    probados |= manuales
     con_invariantes = bool(invariantes) and any(t[2] is not None for t in tareas)
     de_invariantes = citados(2) if con_invariantes else set()
     excluidos = citas(fuera, estricto=True)
@@ -624,10 +641,136 @@ def cobertura(tasks: Path) -> "tuple[str, list] | None":
     resumen += ", cada uno con su tarea y su tarea de pruebas"
     if con_invariantes:
         resumen += "; " + cuenta(len(invariantes), "invariante", "invariantes") + ", cada una con tarea"
+    a_mano = [c for c in criterios + nfr if c in manuales]
+    if a_mano:
+        resumen += f" (de aceptación manual: {', '.join(a_mano)})"
     declarados = [c for c in criterios + nfr + invariantes if not falta(c, excluidos)]
     if declarados:
         resumen += f" — salvo lo que el plan declara sin cubrir: {', '.join(declarados)}"
     return resumen, [f"{que}: {', '.join(ids)}" for que, ids in huecos if ids]
+
+
+# Evidencia por criterio al cerrar un lote: cada criterio que prueban las tareas del lote tiene una
+# prueba que lo nombra — `[1.2]` en su nombre o en su línea — y la suite que la contiene pasó sobre
+# ese commit; o el plan lo declaró de aceptación manual y quien aprueba el lote lo acepta con su firma.
+# Solo para planes aprobados con la cobertura (2.6+): lo anterior no se toca. Ante la duda, no opina.
+MARCA_RE = re.compile(r"\[((?:\d+\.\d+|NFR ?\d+)(?:\s*,\s*(?:\d+\.\d+|NFR ?\d+))*)\]")
+OMITIDA_RE = re.compile(r"\.skip\b|\bx(?:it|describe|test)\b|\.todo\b|@Disabled|@Ignore|mark\.skip|\bt\.Skip|\bskip\s*:\s*true")
+ARCHIVO_PRUEBA_RE = re.compile(
+    r"(^|/)(tests?|specs?|__tests__|e2e)/|[._-](test|spec)s?\.[A-Za-z0-9]+$|(^|/)test_[^/]*$|Tests?\.[A-Za-z0-9]+$"
+)
+
+
+def plan_del_lote(lote_id: str, raiz: Path) -> "Path | None":
+    """El tasks.md del lote: el de la feature (`<feature>-<n>`) si existe; si no, docs/tasks.md."""
+    partes = lote_id.split("-")
+    for i in range(len(partes) - 1, 0, -1):
+        plan = raiz / "docs" / "features" / "-".join(partes[:i]) / "tasks.md"
+        if plan.is_file():
+            return plan
+    plan = raiz / "docs" / "tasks.md"
+    return plan if plan.is_file() else None
+
+
+def tareas_elegidas(texto: str, tareas: list) -> list:
+    """Las tareas que nombra `--tareas`: `4-7` (con 4a, 5b…), `3, 4a`, `3 a 6`."""
+    def clave(n: str) -> tuple:
+        m = re.match(r"(\d+)(.*)", n)
+        return int(m.group(1)), m.group(2)
+
+    def dentro(n: str, tope: str) -> bool:  # `7` como tope incluye 7a, 7b…
+        return clave(n) <= clave(tope) or (tope.isdigit() and clave(n)[0] == int(tope))
+
+    elegidas = []
+    for parte in re.split(r"\s*,\s*", texto.strip()):
+        rango = re.fullmatch(rf"(\d+[a-z]?(?:\.\d+)*){HASTA}(\d+[a-z]?(?:\.\d+)*)", parte)
+        for t in tareas:
+            if (rango and clave(rango.group(1)) <= clave(t[3]) and dentro(t[3], rango.group(2))) or (
+                    re.fullmatch(r"\d+[a-z]?(?:\.\d+)*", parte) and dentro(t[3], parte) and clave(parte) <= clave(t[3])):
+                if t not in elegidas:
+                    elegidas.append(t)
+    return elegidas
+
+
+def marcas_de_prueba(raiz: Path) -> dict:
+    """{criterio: archivo} de las pruebas versionadas que lo nombran (`[1.2]`, `[1.2, NFR 1]`), sin las omitidas."""
+    marcas = {}
+    for rel in git("ls-files").splitlines():
+        if not ARCHIVO_PRUEBA_RE.search(rel):
+            continue
+        ruta = raiz / rel
+        try:
+            if ruta.stat().st_size > 2_000_000:
+                continue
+            lineas = ruta.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for i, linea in enumerate(lineas):
+            if OMITIDA_RE.search(linea) or (i and OMITIDA_RE.search(lineas[i - 1]) and lineas[i - 1].lstrip().startswith("@")):
+                continue
+            for grupo in MARCA_RE.findall(linea):
+                for c in re.split(r"\s*,\s*", grupo):
+                    c = re.sub(r"NFR ?", "NFR ", c)
+                    marcas.setdefault(c, rel)
+    return marcas
+
+
+def evidencia_del_lote(lote_id: str, texto_tareas: "str | None") -> "tuple[list, list, str]":
+    """(evidencia "1.2 → test/x.test.js", criterios sin evidencia, nota). Con nota, no se comprobó: no bloquea."""
+    raiz = raiz_repo()
+    plan = plan_del_lote(lote_id, raiz)
+    if not plan or not (plan.parent / "requirements.md").is_file():
+        return [], [], ""  # ruta corta o sin plan: no aplica, y no hay nada que decir
+    rel = plan.relative_to(raiz).as_posix()
+    receipt = lee_receipt(rel, raiz)[0]
+    if not receipt or "coverage" not in receipt:
+        return [], [], ""  # plan aprobado antes de la 2.6: no se le exige lo que no se le pidió
+    if not texto_tareas:
+        return [], [], f"evidencia por criterio NO comprobada: falta `--tareas` (las tareas del lote en {rel})"
+    tareas, _ = tareas_del_plan(plan)
+    elegidas = tareas_elegidas(texto_tareas, tareas)
+    if not elegidas:
+        return [], [], f"evidencia por criterio NO comprobada: `--tareas {texto_tareas}` no nombra tareas de {rel}"
+    criterios, nfr, _ = ids_del_requirements(plan.parent / "requirements.md")
+    validos = criterios + nfr
+    manuales = citas(tareas_del_plan.manual, estricto=True)
+
+    def expande(ids: set) -> list:
+        return [c for c in validos if c in ids or f"{c.split('.')[0]}.*" in ids]
+
+    del_lote = expande(set().union(*(citas(t[1]) for t in elegidas if TAREA_PRUEBA_RE.search(t[0]))))
+    del_lote += [c for c in expande(set().union(*(citas(t[1]) for t in elegidas))) if c in manuales and c not in del_lote]
+    if not del_lote:
+        return [], [], ""
+    marcas = marcas_de_prueba(raiz)
+    evidencia = [f"{c} → {marcas[c]}" if c in marcas else f"{c} → aceptación manual" for c in del_lote if c in marcas or c in manuales]
+    faltan = [c for c in del_lote if c not in marcas and c not in manuales]
+    return evidencia, faltan, ""
+
+
+def exige_evidencia(lote_id: str, texto_tareas: "str | None") -> "list | None":
+    evidencia, faltan, nota = evidencia_del_lote(lote_id, texto_tareas)
+    if nota:
+        print(f"ℹ️  SELLO: {nota}.")
+        return None
+    if faltan:
+        fallo(
+            f"lote {lote_id}: criterios sin una prueba que los nombre: {', '.join(faltan)}\n"
+            "   Cada criterio que prueban las tareas del lote lleva su número en el nombre de la prueba que lo\n"
+            "   demuestra — `[1.2]`, o en un comentario en su misma línea si el lenguaje no deja —, y la suite pasa.\n"
+            "   Lo que no se puede probar en automático lo declara el plan: `_Aceptación manual: 1.2_` y el motivo.\n"
+            "   El lote queda pendiente de sello: agrega o nombra la prueba y comprueba con `sello.py evidencia`."
+        )
+    return evidencia or None
+
+
+def comprobar_evidencia(lote_id: str, texto_tareas: "str | None") -> None:
+    evidencia = exige_evidencia(lote_id, texto_tareas)
+    if evidencia:
+        ok(f"lote {lote_id}: cada criterio con evidencia — " + "; ".join(evidencia) + ".")
+        print("   Al sellar, la suite corre sobre el commit: estas pruebas tienen que pasar.")
+    elif not evidencia_del_lote(lote_id, texto_tareas)[2]:
+        ok(f"lote {lote_id}: sin criterios que comprobar (aplica a las tareas de pruebas de un plan aprobado desde stark 2.6).")
 
 
 def exige_cobertura(rel: str, absoluta: Path) -> "str | None":
@@ -781,7 +924,8 @@ def exige_tree_limpio(untracked: bool = True) -> None:
         )
 
 
-def sellar_lote(lote_id: str, por: "str | None", invariantes: bool, tests: "str | None" = None) -> None:
+def sellar_lote(lote_id: str, por: "str | None", invariantes: bool, tests: "str | None" = None,
+                tareas: "str | None" = None) -> None:
     por = quien_aprueba(por)
     if not ID_LOTE_RE.match(lote_id):
         fallo(f"id de lote inválido: {lote_id!r} (usa [A-Za-z0-9._-]; en mantenimiento: <feature>-<n>).")
@@ -802,6 +946,7 @@ def sellar_lote(lote_id: str, por: "str | None", invariantes: bool, tests: "str 
             "   (¿amend o rebase después de sellar?). El sello vale para el commit exacto y no se mueve:\n"
             f"   revalida el commit actual y séllalo con otro id (p. ej. {lote_id}b)."
         )
+    por_criterio = exige_evidencia(lote_id, tareas) if tests else None  # antes de correr la suite: falla rápido
     if tests:
         # Evidencia en vez de declaración: la suite corre sobre el commit exacto
         # que se va a sellar (el tree ya está limpio) y un rojo no se sella.
@@ -816,6 +961,8 @@ def sellar_lote(lote_id: str, por: "str | None", invariantes: bool, tests: "str 
     if invariantes:
         # --invariantes no ejecuta nada: el tag lo dice. Los tags anteriores traen "Invariantes: PASS" a secas.
         evidencia += "\nInvariantes: PASS (declarado por quien aprueba; sello no las verificó)"
+    if por_criterio:
+        evidencia += "\nEvidencia por criterio: " + "; ".join(por_criterio)
     msg = f"{evidencia}\nAprobado por: {por}\nFecha: {hoy}\nSello: v{VERSION}"
     git("tag", "-a", tag, "-m", msg)
     head = git("rev-parse", "HEAD").strip()
@@ -1796,6 +1943,15 @@ def main() -> None:
                     help="anota en el tag que quien aprueba validó las invariantes (declarativo: sello no las ejecuta)")
     s3.add_argument("--tests", default=None, metavar="CMD",
                     help="comando de la suite: sello lo ejecuta y solo sella si termina en 0")
+    s3.add_argument("--tareas", default=None, metavar="LISTA",
+                    help="las tareas del lote en el tasks.md (`4-7`, `3, 4a`): con --tests, cada criterio que prueban\n"
+                         "debe tener una prueba que lo nombre (`[1.2]`) o estar declarado de aceptación manual")
+
+    s7 = comando("evidencia", "comprueba que cada criterio del lote tiene una prueba que lo nombra",
+                 "Solo lee. Es lo que sellar-lote --tareas exige: cada criterio que citan las tareas de pruebas del lote,\n"
+                 "con una prueba versionada que lleve su número (`[1.2]`), o declarado `_Aceptación manual:_` en el plan.")
+    s7.add_argument("id", help="id del lote, como en sellar-lote")
+    s7.add_argument("--tareas", required=True, metavar="LISTA", help="las tareas del lote (`4-7`, `3, 4a`)")
 
     s4 = comando("verificar-push", "comprobación determinista pre-push (por commit y por ref)",
                  "Es lo que corre el hook: lee de la entrada las refs que git le pasa.\n"
@@ -1825,7 +1981,9 @@ def main() -> None:
     elif args.cmd == "cobertura":
         comprobar_cobertura(args.artefacto)
     elif args.cmd == "sellar-lote":
-        sellar_lote(args.id, args.por, args.invariantes, args.tests)
+        sellar_lote(args.id, args.por, args.invariantes, args.tests, args.tareas)
+    elif args.cmd == "evidencia":
+        comprobar_evidencia(args.id, args.tareas)
     elif args.cmd == "verificar-push":
         verificar_push(args.remoto, args.url)
     elif args.cmd == "verificar-rango":
