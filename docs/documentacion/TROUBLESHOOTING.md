@@ -10,25 +10,23 @@ Soluciones a los problemas más comunes durante el uso de stark, agrupadas en ge
 
 **Posibles causas:**
 
-- **Plugin no cargado:** en `/plugin` el plugin `stark` debe aparecer habilitado; si no, `/plugin install stark@iamgabstark` y reinicia la sesión. Los agentes del plugin se listan con su namespace (`stark:analista-entrevistas`).
-- **Frontmatter roto:** abre cada `.md` de los agentes y verifica que el YAML al inicio (entre `---` y `---`) esté bien formado. Errores comunes: comillas mal cerradas, indentación inconsistente.
-- **Nombres con mismatch:** el campo `name:` dentro del YAML debe coincidir con el nombre del archivo (sin la extensión `.md`). Si renombraste un archivo, también renombra el `name:`.
+- **Plugin no cargado:** en `/plugin` el plugin `stark` debe aparecer habilitado; si no, `/plugin install stark@iamgabstark`. Carga en la siguiente sesión o tras `/reload-plugins`. Los agentes del plugin se listan con su namespace (`stark:analista-entrevistas`).
+- **Copia del plugin vieja o dañada:** `/plugin update stark@iamgabstark`; si sigue igual, desinstálalo y vuelve a instalarlo desde `/plugin`. No edites los archivos del plugin: viven en la caché de Claude Code y se reemplazan al actualizar.
 - **Versión de Claude Code muy vieja:** actualiza con `claude update`.
 
 ### "El agente no aplica las reglas del SKILL"
 
 **Posibles causas:**
 
-- Tu versión de Claude Code no soporta el campo `skills:` en subagents (feature relativamente reciente).
-  - **Solución rápida:** edita el system prompt del subagente y agrega al inicio del cuerpo: `Antes de cualquier acción, lee ${CLAUDE_PLUGIN_ROOT}/skills/<nombre>/SKILL.md y aplica sus reglas estrictamente.`
-- **Path incorrecto:** el SKILL debe estar en `skills/<nombre>/SKILL.md` del plugin (carpeta con el mismo nombre que el `name:` del SKILL).
+- Tu versión de Claude Code no conoce el campo `skills:` de los subagentes, con el que cada agente carga su skill. **Solución:** `claude update` y abre una sesión nueva.
+- Corriste el agente fuera de su comando: usa el comando de la fase (`/stark:requirements`, `/stark:design`, `/stark:tasks`), que elige el agente y el skill según tu caso.
 
 ### "El agente quiere inventar en lugar de preguntar"
 
 Esto pasa cuando:
 
-- El system prompt no se cargó bien (verifica el frontmatter del subagente).
-- El modelo configurado es muy chico (los subagentes están en `model: opus` por defecto — si cambiaste a sonnet o haiku, vuelve a Opus).
+- El plugin no está cargado en esta sesión: revisa `/plugin`; tras instalar o actualizar, `/reload-plugins`.
+- Tu cuenta no tiene acceso a Opus: los subagentes lo piden siempre (`model: opus`).
 - El material que cargaste en `docs/inputs/` es muy parco — si tienes poco contexto, el agente tiene poco con qué identificar huecos.
 
 **Mitigación inmediata:** dile explícitamente "no rellenes huecos, hazme preguntas numeradas sobre cualquier ambigüedad".
@@ -77,19 +75,20 @@ El hook pre-push revisa cada commit que llega a una rama protegida — `main`, `
 - Si empujas un lote validado: commitea o descarta los cambios pendientes (los archivos sin trackear no bloquean el push, sí el sellado), `sello.py sellar-lote <id>` (`<feature>-<n>` en mantenimiento; lo corre `/stark:build`, o tú con `python3 .git/hooks/stark-sello.py`), y empuja con `git push` — el tag viaja solo (`push.followTags`, lo activa `instalar-hook`); si lo desactivaste: `git push <remoto> <rama> refs/tags/stark-lote-<id>`.
 - Si ya habías sellado y después cambiaste el commit (`git commit --amend`, `git rebase`, `git pull --rebase`): el sello vale para el commit exacto y no se mueve. Revalida y sella el commit actual con otro id (`sellar-lote <id>b`). Para traer lo del remoto sin perder el sello, integra con fusión (`git pull --no-rebase`): una fusión limpia no pide sello propio.
 - Si el bloqueo te sorprende, esa sorpresa es el punto: algo cambió después de la validación. Revalida con el humano antes de entregar.
+- Si sacaste la rama de `ramas_protegidas` y el push trae código: `Esta rama sigue protegida`. El cambio de config surte efecto cuando ya está en esa rama del remoto: empuja primero el config solo (pasa como documentación) y luego el código. Si así dejas `main`, `master` o la principal sin candado, cada push a ella lo avisa (`… rama principal SIN candado de sellos`).
 - `git push --no-verify` salta el candado — úsalo solo sabiendo que rompes la cadena de evidencia.
 
 ### "git me bloquea el push: 'posibles CREDENCIALES'"
 
-Es el candado de secretos del mismo hook: escanea cada commit empujado — docs incluidos, ahí la exención de documentación no aplica — buscando tokens con formato de proveedor, private keys, credenciales asignadas (también con nombre compuesto como `DB_PASSWORD` o dentro de un JSON), claves en `.env` y archivos de configuración, URLs con usuario:clave y JWT. El aviso no muestra el valor: te da commit, archivo, línea y una huella.
+Es el candado de secretos del mismo hook: escanea cada commit empujado — docs incluidos, ahí la exención de documentación no aplica — buscando tokens con formato de proveedor, private keys, credenciales asignadas (también con nombre compuesto como `DB_PASSWORD` o dentro de un JSON), claves en `.env` y archivos de configuración, `export`/`ENV`/`ARG` con nombre de credencial, cadenas de conexión (`;Password=`, `AccountKey=`, jdbc `?password=`), URLs con usuario:clave y JWT. El aviso no muestra el valor: te da commit, archivo, línea y una huella.
 
 1. Si es una credencial real: NO basta borrarla del archivo — git no olvida. Sácala del historial (reescribe los commits aún no empujados) y **rótala**: un secreto que tocó un commit se invalida y se genera uno nuevo, que vive en una variable de entorno.
 2. Si es un falso positivo (ejemplo en docs, clave de desarrollo): añade `stark:no-secreto` como comentario en esa línea, o — si el archivo no admite comentarios o el commit ya está hecho — añade la huella del aviso a `docs/.stark/no-secretos.txt` (una por línea) y vuelve a empujar. Esa decisión es tuya: el agente no exime.
-3. El candado corre siempre, haya sellos o no, se salta las rutas de tests en sus heurísticas y prioriza precisión sobre exhaustividad: para una auditoría profunda del historial usa una herramienta dedicada (p. ej. gitleaks).
+3. El candado corre siempre, haya sellos o no, y revisa lo que viaja por cualquier rama o tag. Se salta las rutas de tests en sus heurísticas y prioriza precisión sobre exhaustividad: es contra el descuido y no sustituye el escaneo de secretos de GitHub ni una herramienta dedicada (p. ej. gitleaks).
 
 ### "Claude Code me pide confirmar cada sellado"
 
-Es a propósito: sellar es tu firma, y el plugin no deja que el agente la ponga por ti. Un clic por gate — y a cambio ya no hace falta escribir "apruebo": invocar la fase siguiente y confirmar es todo. Lo mismo te pregunta si el agente intenta `git push --no-verify`, crear a mano un tag `stark-lote-*`, tocar `docs/.stark/` o eximir una línea del candado de secretos. Si no reconoces lo que vas a confirmar, no confirmes. En el modo que salta permisos no hay a quién preguntar: ahí el plugin lo niega y sellas tú desde la terminal (`python3 .git/hooks/stark-sello.py sellar-lote <id> --tests "<suite>"`).
+Es a propósito: sellar es tu firma, y el plugin no deja que el agente la ponga por ti. Un clic por gate — y a cambio ya no hace falta escribir "apruebo": invocar la fase siguiente y confirmar es todo. Lo mismo te pregunta si el agente intenta `git push --no-verify`, crear a mano un tag `stark-lote-*`, escribir en `docs/.stark/` (leerlo no pregunta), tocar a mano el candado (el hook pre-push, su copia `stark-sello.py`, la verificación de CI en `.github/`) o eximir una línea del candado de secretos. Cuando el que los instala es `sello.py` (`/stark:init`), no pregunta. Si no reconoces lo que vas a confirmar, no confirmes. En el modo que salta permisos no hay a quién preguntar: ahí el plugin lo niega y sellas tú desde la terminal (`python3 .git/hooks/stark-sello.py sellar-lote <id> --tests "<suite>"`).
 
 ### "sello dice que la identidad de git es la de un agente"
 
@@ -97,7 +96,7 @@ El sello queda a nombre de `git config user.name`, y en ese entorno (típico de 
 
 ### "El check `sellos` falla en mi pull request"
 
-Es la verificación en el servidor (`.github/workflows/stark-sellos.yml`): el pull request trae código sin sellar o una posible credencial. Valida el lote, séllalo y empuja — el tag viaja con `git push` — o, si es una credencial, sigue la entrada de arriba. Si el plugin se actualizó y `sello.py` avisa que la copia de CI quedó atrás: `sello.py instalar-ci` y commitea.
+Es la verificación en el servidor (`.github/workflows/stark-sellos.yml`): el pull request trae código sin sellar o una posible credencial. Valida el lote, séllalo y empuja — el tag viaja con `git push` — o, si es una credencial, sigue la entrada de arriba. Si el plugin se actualizó y `sello.py` avisa que la copia de CI quedó atrás: `sello.py instalar-ci` y commitea. El check corre con la copia de la rama base; si tu pull request toca `.github/stark-sello.py` o el workflow, lo anota con un aviso para que se revise a mano.
 
 ### "La entrega del esqueleto dice NO VERIFICADO, o que la plataforma no negocia el intercambio poscuántico"
 
@@ -107,7 +106,56 @@ Es la verificación en el servidor (`.github/workflows/stark-sellos.yml`): el pu
 
 ### "Ya tenía un hook pre-push propio y stark no quiere instalarse"
 
-`instalar-hook` se rehúsa a pisar un hook ajeno o uno de stark editado a mano (a propósito; uno de stark de otra versión, el v1 incluido, sí lo actualiza solo). Intégralo a mano: copia `sello.py` del plugin junto a tu hook como `stark-sello.py` y agrega al final de tu hook la línea `python3 "$(dirname "$0")/stark-sello.py" verificar-push --remoto "$1" --url "$2" || exit 1`.
+`instalar-hook` no pisa un hook ajeno (el de tu equipo, el de git-lfs) ni uno de stark editado a mano. Uno de stark de otra versión, el v1 incluido, sí lo actualiza solo. Con un hook ajeno sale en rojo y te da la línea que hay que pegar:
+
+```
+❌ SELLO: ya existe un hook pre-push ajeno en <ruta>/pre-push — no lo piso. Para que también corra el candado de stark,
+   pega en él esta línea, antes de sus propios comandos (con eso basta: la copia que ejecuta ya está en este clon):
+```
+
+- Copia la línea que te imprima (es la de tu versión) y pégala **antes** de los comandos de tu hook. Pegada después de un comando que lee las refs (como `git lfs pre-push`), stark no ve nada que verificar.
+- Con husky 8, va después de la línea que carga `_/husky.sh`; en el hook de git-lfs, justo después del `#!`.
+- Vuelve a correr `instalar-hook`: debe decir `tu hook pre-push (…) ya llama al candado de stark`.
+- Si se lo pides al agente, Claude Code te pedirá confirmarlo: tocar el hook a mano es una decisión tuya.
+
+### "Uso husky (o una carpeta de hooks versionada)"
+
+`instalar-hook` deja el hook en `.husky/pre-push` (o en la carpeta de `core.hooksPath` de tu repo) y su copia `stark-sello.py` en `.git/hooks/`, fuera de tu árbol. Te pide un paso:
+
+```
+   Falta un paso tuyo: commitea .husky/pre-push como tus demás hooks de husky.
+```
+
+Ese commit no pide sello de lote mientras el hook sea el de stark sin editar. Un hook versionado nunca se reescribe solo: si una actualización de stark lo deja atrás (o falta), cada sellado o verificación lo avisa en una línea y lo pones al día con `instalar-hook` y un commit.
+
+### "instalar-hook dice que git toma los hooks de una carpeta COMPARTIDA"
+
+Tu `core.hooksPath` es global (o de sistema): todos tus repos usan la misma carpeta de hooks. stark no instala ahí, porque el candado correría en todos ellos. El mensaje termina con la orden exacta para este repo:
+
+```
+   Para que este repo use los suyos (los de esa carpeta dejarán de correr aquí), corre tú esto y repite instalar-hook:  git config --local core.hooksPath "<ruta>/.git/hooks"
+```
+
+Córrela solo si quieres que este repo deje de usar la carpeta compartida. Mientras no lo hagas, cada sellado o verificación te recuerda en una línea que el clon está SIN candado pre-push.
+
+### "Al empujar sale: 'el candado de sellos no está instalado en este clon'"
+
+```
+stark: el candado de sellos no está instalado en este clon: este push NO se verificó. Para instalarlo: /stark:init (plugin stark de Claude Code).
+```
+
+El hook venía commiteado (husky, `.githooks`), pero este clon no tiene la copia `stark-sello.py`: típico de quien no usa stark. El push pasa sin verificar; el respaldo es la verificación en pull requests. Para tener el candado: `/stark:init` en ese clon.
+
+Si el clon sí usa stark y el hook falta del todo en `.git/hooks/`, el siguiente sellado o verificación desde el plugin lo reinstala y lo dice en una línea (`le faltaba el candado pre-push: reinstalado en …`).
+
+### "Tengo un proyecto de la versión 1 (instalada por clon)"
+
+Hasta v1 la herramienta se clonaba o copiaba al disco del proyecto y se gitignoreaba. Con el plugin ya instalado, desde la raíz de tu proyecto:
+
+1. Borra de tu disco lo que stark copió: `.claude/` (si solo contenía stark; si pusiste cosas tuyas ahí, borra solo `commands/stark-*.md`, `agents/`, `skills/` y `scripts/sello.py`), `templates/`, `docs/documentacion/`, `docs/features/README.md` y `LICENSE.stark`. Quita esas líneas de tu `.gitignore`. Si alguna vez se commitearon: `git rm -r --cached --ignore-unmatch` sobre las mismas rutas.
+2. Los comandos cambian de nombre: `/stark-init` → `/stark:init`, y así los ocho (el `:` es el namespace del plugin).
+3. Corre `/stark:init` una vez: reinstala el hook — `instalar-hook` reconoce el hook v1 y lo actualiza a la versión con copia autónoma, sin pelear.
+4. Tus receipts, tags `stark-lote-*` y `docs/.stark/STARK.md` siguen válidos tal cual: el formato de los sellos no cambió.
 
 ### "El agente marca una tarea como `[x]` pero el código no funciona"
 
@@ -135,7 +183,7 @@ Pasa cuando:
 
 1. Termina lo que estés haciendo con un buen estado del archivo (requirements.md guardado).
 2. Abre conversación nueva.
-3. Invoca al subagente diciéndole: "lee docs/requirements.md actual y continúa desde el Requirement N en adelante".
+3. Vuelve a correr el comando de la fase (por ejemplo `/stark:requirements`) y dile: "lee docs/requirements.md actual y continúa desde el Requirement N en adelante".
 
 ---
 
@@ -190,13 +238,13 @@ El agente debería detectarlo en su Fase 5 (Validación de no-invasión), pero s
 
 ### "El `tasks.md` me ordenó por capas en vez de por riesgo"
 
-El agente correcto para mantenimiento es `descompositor-riesgo-mantenimiento`, **NO** `descompositor-tareas`. Si invocaste el equivocado, el output sale en formato de construcción (Setup → Data Model → ...) en vez de riesgo (Regression Shield → ... → No-Regression Validation).
+En mantenimiento, `/stark:tasks <slug>` usa `descompositor-riesgo-mantenimiento`, que ordena por riesgo (Regression Shield → ... → No-Regression Validation). Si salió en formato de construcción (Setup → Data Model → ...), se usó el agente de construcción: casi siempre porque faltó el slug.
 
 **Solución:**
 
 1. Borra el `tasks.md` generado.
-2. Vuelve a invocar con `descompositor-riesgo-mantenimiento`.
-3. Verifica que el agente detecta el contexto de mantenimiento (lee Surface of Contact + Invariantes del requirements).
+2. Vuelve a correr `/stark:tasks <slug>`, con el slug del feature.
+3. Verifica que el plan arranca con el Regression Shield y cita las Invariantes del requirements.
 
 ### "Tarea de modificación marca `[x]` pero el módulo modificado tiene tests rotos"
 

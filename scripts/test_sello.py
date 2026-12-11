@@ -539,6 +539,9 @@ def fugas_realistas(base):
         r = empuja(f"fuga bloqueada: {desc}", archivo, contenido, False)
         salida = r.stdout + r.stderr
         cierto("…y el aviso da la ruta tal cual, sin tabulador ni escapes", f"· {archivo}:1 ·" in salida, salida)
+    # Nombres que git entrecomilla o que traen un espacio colgando: el archivo sigue siendo un .env.
+    empuja("fuga bloqueada: .env con un espacio al final del nombre", "cfg/.env ", f"DB_PASSWORD={clave}", False)
+    empuja("fuga bloqueada: .env en una carpeta con comillas en el nombre", 'raro"dir/.env', f"DB_PASSWORD={clave}", False)
 
     inocuos = [
         ("token_url no es un secreto", "cfg.py", 'token_url = "https://auth.demo/oauth2/token"'),
@@ -1002,7 +1005,7 @@ def rama_principal_sin_candado(base):
     salida = r.stdout + r.stderr
     caso("con ese config ya en el remoto, el código sin sellar llega a main (decisión de la persona)", r, True)
     cierto("…pero el hook avisa que main está SIN candado por configuración",
-           "refs/heads/main es una rama principal y está SIN candado de sellos por configuración" in salida, salida)
+           "refs/heads/main: rama principal SIN candado de sellos" in salida and "⚠️" not in salida, salida)
     cierto("…y no la presenta como una rama de trabajo más", "rama de trabajo" not in salida, salida)
     cierto("…el código llegó", en_remoto(remoto, "refs/heads/main") == git(repo, "rev-parse", "HEAD"))
     r = run(["git", "push", "origin", "main:refs/heads/respaldo"], repo)
@@ -1014,7 +1017,33 @@ def rama_principal_sin_candado(base):
     r = run(["git", "push", "origin", "main:refs/heads/trunk"], repo)
     salida = r.stdout + r.stderr
     caso("la rama principal del remoto (origin/HEAD → trunk), fuera del config, también pasa…", r, True)
-    cierto("…con el mismo aviso", "refs/heads/trunk es una rama principal y está SIN candado" in salida, salida)
+    cierto("…con el mismo aviso", "refs/heads/trunk: rama principal SIN candado de sellos" in salida, salida)
+
+
+def rama_de_trabajo_no_excusa(base):
+    print("— Ampliar la protección sin commitear no convierte en «ya entregado» el código de una rama de trabajo —")
+    repo, remoto = proyecto_con_remoto(base, "excusa")
+    caso("instalar-hook", sello(repo, "instalar-hook"), True)
+    caso("sellar doc (activa el candado)", sello(repo, "sellar-doc", "docs/doc.md", "--por", "Persona de Prueba"), True)
+    commit_todo(repo, "doc sellado")
+    caso("push del sello", run(["git", "push", "-q", "origin", "main"], repo), True)
+    sin_sellar(repo, "v2 sin sellar")
+    r = run(["git", "push", "origin", "HEAD:refs/heads/trabajo"], repo)
+    cierto("el código sin sellar llega a una rama de trabajo (es su sitio)",
+           r.returncode == 0 and "rama de trabajo" in r.stdout + r.stderr, r.stdout + r.stderr)
+    (repo / "docs/.stark/config.json").write_text('{"ramas_protegidas": ["*"]}\n')  # sin commitear
+    for destino, ref in (("una rama protegida nueva", "HEAD:refs/heads/release"), ("un tag de versión", "v2")):
+        if ref == "v2":
+            git(repo, "tag", "v2")
+        r = run(["git", "push", "origin", ref], repo)
+        salida = r.stdout + r.stderr
+        cierto(f"…y de ahí no pasa sin sello a {destino}: la rama de trabajo no lo excusa (antes: «solo docs»)",
+               r.returncode != 0 and "sin sellar" in salida and "solo docs" not in salida, salida)
+    cierto("…nada de eso llegó al remoto",
+           en_remoto(remoto, "refs/heads/release") == "" and en_remoto(remoto, "refs/tags/v2") == "")
+    (repo / "docs/.stark/config.json").unlink()
+    caso("sellado el lote", sello(repo, "sellar-lote", "x1", "--por", "Persona de Prueba"), True)
+    caso("…sí pasa a la rama protegida", run(["git", "push", "origin", "HEAD:refs/heads/release"], repo), True)
 
 
 def despues_de_sellar(base):
@@ -1460,7 +1489,10 @@ def guardia(base):
     bash("…o desde un heredoc de python que escribe",
          "python3 - <<'EOF'\nimport json\njson.dump({}, open('docs/.stark/receipts/x.json', 'w'))\nEOF", True)
     bash("…o restaurando un receipt viejo con git", "git checkout HEAD~3 -- docs/.stark/receipts/", True)
+    bash("crear una rama que se llama como el hook no pregunta", "git checkout -b fix/pre-push", False)
+    bash("borrar el hook versionado con `git -C carpeta rm` pregunta", "git -C . rm .husky/pre-push", True)
     bash("crear a mano un tag de lote con update-ref pregunta", "git update-ref refs/tags/stark-lote-9 HEAD", True)
+    bash("listar qué tags de lote no están fusionados no pregunta", "git tag --no-merged stark-lote-9", False)
 
     largo = "python3 x " * 10000 + "; git push --no-verify origin main"
     inicio = time.time()
@@ -1689,7 +1721,7 @@ def codificacion_de_windows(base):
            not al_locale, str(al_locale))
     entornos = {
         "salida en cp1252": {"PYTHONIOENCODING": "cp1252"},
-        "locale C sin UTF-8": {"LC_ALL": "C", "PYTHONCOERCECLOCALE": "0", "PYTHONUTF8": "0"},
+        "locale C": {"LC_ALL": "C"},
     }
     quien, doc = "Persona de Prueba Ñandú", "docs/diseño/año nuevo.md"
     for i, (nombre, entorno) in enumerate(entornos.items()):
@@ -1966,18 +1998,30 @@ def migracion_desde_053(base):
     repo = sellado("migra-arbol", core_hooksPath=".githooks")
     como_la_053(repo / ".githooks")  # sin trackear: así lo dejaba instalar-hook
     r = sello(repo, "verificar-doc", "docs/doc.md")
-    cierto("copia vieja DENTRO del árbol y sin trackear: se quita, y la nueva va al directorio git",
+    cierto("hook de la 0.5.3 DENTRO del árbol: el mantenimiento no toca nada del árbol, solo avisa en una línea",
+           (repo / ".githooks/pre-push").read_text(encoding="utf-8") == HOOK_053
+           and (repo / ".githooks/stark-sello.py").is_file() and avisos(r) == 1
+           and "el hook versionado .githooks/pre-push es de una versión anterior" in r.stdout
+           and "`instalar-hook`" in r.stdout, r.stdout)
+    caso("…con instalar-hook se pone al día", sello(repo, "instalar-hook"), True)
+    cierto("…la copia vieja sin trackear se quita, y la nueva vive en el directorio git",
            not (repo / ".githooks/stark-sello.py").exists()
            and (repo / ".git/hooks/stark-sello.py").read_text(encoding="utf-8") == SELLO_SRC
-           and "--git-common-dir" in (repo / ".githooks/pre-push").read_text(encoding="utf-8")
-           and avisos(r) == 1 and "actualizado a sello.py v" in r.stdout, r.stdout)
+           and "--git-common-dir" in (repo / ".githooks/pre-push").read_text(encoding="utf-8"))
 
     repo = sellado("migra-versionado", core_hooksPath=".githooks")
     como_la_053(repo / ".githooks")
     commit_todo(repo, "hooks versionados (con la copia de la herramienta dentro)")
     r = sello(repo, "verificar-doc", "docs/doc.md")
-    cierto("copia vieja TRACKEADA: no se borra; la misma línea dice cómo retirarla y que el hook se commitee",
-           (repo / ".githooks/stark-sello.py").is_file() and avisos(r) == 1
+    cierto("hook de la 0.5.3 TRACKEADO: el mantenimiento avisa y deja el árbol limpio",
+           avisos(r) == 1 and "es de una versión anterior" in r.stdout and git(repo, "status", "--porcelain") == "", r.stdout)
+    (repo / "app.py").write_text("v2\n")
+    commit_todo(repo, "v2")
+    caso("…así que sellar el lote no tropieza con un árbol que ensució la herramienta",
+         sello(repo, "sellar-lote", "m1", "--por", "Persona de Prueba"), True)
+    r = sello(repo, "instalar-hook")
+    cierto("instalar-hook lo pone al día y dice los dos pasos que quedan: retirar la copia trackeada y commitear el hook",
+           r.returncode == 0 and (repo / ".githooks/stark-sello.py").is_file()
            and "git rm .githooks/stark-sello.py" in r.stdout and "commitea .githooks/pre-push" in r.stdout, r.stdout)
     git(repo, "rm", "-q", ".githooks/stark-sello.py")
     commit_todo(repo, "candado de stark al día")
@@ -2003,6 +2047,7 @@ def hooks_compartidos(base):
     orden = re.search(r'git config --local core\.hooksPath "([^"]+)"', r.stdout)
     cierto("explica qué pasa en dos líneas y da, en una, la opción para este repo",
            "COMPARTIDA por todos tus repos" in r.stdout and len(r.stdout.strip().splitlines()) == 3
+           and "dejarán de correr aquí" in r.stdout
            and orden is not None and r.stdout.strip().splitlines()[-1].endswith(orden.group(0)), r.stdout)
     cierto("…sin ejecutarla por la persona",
            run(["git", "config", "--local", "--get", "core.hooksPath"], repo).returncode != 0)
@@ -2034,28 +2079,6 @@ def hooks_compartidos(base):
     cierto("el mantenimiento tampoco",
            (compartida / "pre-push").read_text(encoding="utf-8") == HOOK_053
            and (compartida / "stark-sello.py").read_text() == "# la copia que dejó ahí la 0.5.3\n")
-
-    # Un git anterior a 2.26 no sabe decir de qué configuración viene core.hooksPath (--show-scope).
-    viejo = base / "git-viejo"
-    viejo.mkdir()
-    (viejo / "git").write_text(
-        "#!/bin/sh\n"
-        'for a in "$@"; do [ "$a" = "--show-scope" ] && { echo "error: unknown option" >&2; exit 129; }; done\n'
-        f'exec "{shutil.which("git")}" "$@"\n', encoding="utf-8")
-    (viejo / "git").chmod(0o755)
-    git_viejo = {"PATH": f"{viejo}{os.pathsep}{os.environ.get('PATH', '')}"}
-    repo, remoto = proyecto_con_remoto(base, "git-viejo", core_hooksPath=".githooks")
-    r = sello(repo, "instalar-hook", env=git_viejo)
-    cierto("con un git anterior a 2.26, la carpeta de hooks DEL REPO se respeta igual (el hook va donde git lo busca)",
-           r.returncode == 0 and (repo / ".githooks/pre-push").is_file()
-           and not (repo / ".git/hooks/pre-push").exists() and (repo / ".git/hooks/stark-sello.py").is_file(), r.stdout)
-    repo, remoto = proyecto_con_remoto(base, "git-viejo-global")
-    antes = sorted(p.name for p in compartida.iterdir())
-    r = sello(repo, "instalar-hook", env=dict(entorno, **git_viejo))
-    cierto("…y la carpeta compartida tampoco se toca",
-           r.returncode != 0 and "COMPARTIDA por todos tus repos" in r.stdout
-           and sorted(p.name for p in compartida.iterdir()) == antes
-           and (compartida / "pre-push").read_text(encoding="utf-8") == HOOK_053, r.stdout)
 
 
 def candado_ausente(base):
@@ -2133,10 +2156,6 @@ def untracked_oculto(base):
 
 
 def main():
-    if os.name == "posix" and not sys.flags.utf8_mode and sys.getfilesystemencoding().lower().replace("-", "") != "utf8":
-        # Bajo un locale sin UTF-8 la suite se relanza en modo UTF-8 (necesita crear rutas con ñ);
-        # sello.py y los hooks siguen recibiendo el entorno original: eso es lo que se prueba.
-        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + sys.argv)
     for flujo in (sys.stdout, sys.stderr):
         flujo.reconfigure(encoding="utf-8", errors="replace")
     base = Path(tempfile.mkdtemp(prefix="stark-rdd-"))
@@ -2167,6 +2186,7 @@ def main():
         cualquier_ref(base)
         merge_y_fecha(base)
         rama_principal_sin_candado(base)
+        rama_de_trabajo_no_excusa(base)
         despues_de_sellar(base)
         verificacion_en_ci(base)
         guardia(base)

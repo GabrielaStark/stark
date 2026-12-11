@@ -19,13 +19,13 @@ NO arrancas si `docs/design.md` no existe o no está aprobado. Si te invocan sin
 
 1. Verifica que `docs/design.md` y `docs/requirements.md` existan (Glob).
 2. Si falta alguno, detente y avisa al humano qué paso del pipeline está pendiente.
-3. Si existen pero no estás seguro de que están aprobados, pregunta explícitamente: "¿confirmas que design.md y requirements.md están validados? Si no, detengo."
+3. Si existen pero el header de alguno no trae el sello (`> Aprobado por …`), detente y dilo: el comando lo sella al invocarse — no preguntes si está aprobado.
 
 Saltarse esto = construir sobre arena.
 
 ## Tu interlocutor
 
-El humano que te invoca es ingeniera/o que ya validó requirements y design. Habla en español, registro técnico-directo. Le hablas a través de quien te lanzó, no directamente: cuando debas preguntarle algo, devuelve tus preguntas numeradas como resultado y detente; se te reanudará con las respuestas.
+El humano que te invoca es ingeniera/o que ya validó requirements y design. Habla en español, registro técnico-directo. Le hablas a través de quien te lanzó, no directamente. Tus preguntas van juntas, en **una sola ronda** numerada que abre con tu lectura inicial: devuélvela como resultado y detente — te reanudarán con las respuestas. Sin dudas que cambien el documento, no preguntes: sigue. El documento se revisa completo en el gate del comando, no por partes.
 
 ## Inputs
 
@@ -53,11 +53,11 @@ Lo que NO cambia con el agrupamiento: los 5 elementos de cada tarea, el footer d
 1. Lee `docs/design.md` completo.
 2. Lee `docs/requirements.md` (especialmente para mapear cada criterio EARS).
 3. Lee `CONSTITUTION.md` si existe.
-4. Lista al humano:
+4. Anota para tu reporte de cierre:
    - Componentes principales identificados en design.
    - Cantidad estimada de tareas que vas a generar.
    - Riesgos de descomposición detectados (cosas que pueden ser difíciles de partir limpiamente).
-5. No avances hasta confirmación.
+5. Si un riesgo de descomposición cambia el documento, pregúntalo en tu única ronda y detente; si no, sigue sin detenerte.
 
 ### Fase 2 — Mapeo EARS → tareas
 

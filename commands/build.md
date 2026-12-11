@@ -19,7 +19,7 @@ Pre-condición: `tasks.md` debe estar aprobado. Verifícalo: `python3 "${CLAUDE_
 - **Falla porque nunca se selló** (no tiene receipt) → que el humano haya invocado esta fase ES su aprobación del plan: séllalo ahora (`sellar-doc <ruta-del-tasks>` — en ruta corta, el documento único —, sin `--re-sellar`), commitea documento y receipt, y sigue. Claude Code le pedirá confirmar el sellado — ese clic es su firma; si no confirma, detente.
 - **Falla por cualquier otro motivo** (el documento cambió después de aprobarse, o **cadena rota**: se aprobó sobre un documento que luego se re-aprobó) → detente: avanzar NO re-aprueba. Muéstrale el motivo; se revisa y se re-sella con `--re-sellar` solo cuando el humano pida explícitamente re-aprobarlo.
 
-La primera vez en el repo, instala también el candado de push: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sello.py" instalar-hook`.
+La primera vez en el repo, instala también el candado de push: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sello.py" instalar-hook`. Y si `sello.py` avisa (`ℹ️  SELLO:`) que la copia de CI o un hook versionado quedó atrás, ponlo al día con el comando que el aviso nombra (`instalar-ci` o `instalar-hook`), commitea lo que deje — no pide sello — y dilo en una línea.
 
 Avanzar es aprobar, también entre lotes: si el lote anterior quedó entregado y sin sellar (hay commits de código después del último tag `stark-lote-*`), que el humano invoque este lote ES su aprobación del anterior — séllalo primero (ver SELLO DEL LOTE; Claude Code le pedirá confirmarlo) y luego arranca.
 

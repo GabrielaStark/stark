@@ -139,6 +139,11 @@ def verifica_links():
 
 def verifica_nombres():
     comandos = {p.stem for p in (RAIZ / "commands").glob("*.md")}
+    # Skills que la persona puede invocar como /stark:<skill> (las que no se marcan user-invocable: false).
+    invocables = {
+        p.parent.name for p in (RAIZ / "skills").glob("*/SKILL.md")
+        if not re.search(r"^user-invocable:\s*false\s*$", p.read_text(encoding="utf-8"), re.M)
+    }
     validos = (
         {p.stem for p in (RAIZ / "agents").glob("*.md")}
         | {p.parent.name for p in (RAIZ / "skills").glob("*/SKILL.md")}
@@ -150,16 +155,16 @@ def verifica_nombres():
     # Comandos del plugin: /stark:<comando> (namespace del plugin).
     patron_cmd = re.compile(r"/stark:([a-z-]+)")
     # Nombres de la era clonar (/stark-init…): solo valen en las notas de
-    # migración y el changelog, donde se citan como el nombre VIEJO.
+    # migración (TROUBLESHOOTING) y el changelog, donde se citan como el nombre VIEJO.
     historicos = {f"stark-{c}" for c in comandos}
     for p in archivos_md():
         texto = p.read_text(encoding="utf-8")
         for m in patron_cmd.finditer(texto):
-            if m.group(1) not in comandos:
+            if m.group(1) not in comandos | invocables:
                 error(f"{p.relative_to(RAIZ)}: comando citado inexistente → '/stark:{m.group(1)}'")
         for m in patron.finditer(texto):
             token = m.group(1).rstrip("-")
-            if token in historicos and p.name in ("README.md", "CHANGELOG.md"):
+            if token in historicos and p.name in ("README.md", "CHANGELOG.md", "TROUBLESHOOTING.md"):
                 continue
             # Tolera nombres partidos en diagramas ASCII: solo un token que es
             # PREFIJO de un nombre válido (texto truncado por el diagrama).

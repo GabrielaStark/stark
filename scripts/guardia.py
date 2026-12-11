@@ -33,7 +33,8 @@ detrás de `env`, `command`, `exec` o `sudo`, entre paréntesis o llaves, en un
 `if`, en un `bash -c '…'`, con la ruta en una variable o tras un `cd`; se le
 escapa lo que no está escrito ahí: un script propio (`bash cerrar.sh`, `npm
 run …`), `$(…)`, `xargs`, `find -exec`, un glob, un enlace simbólico, texto
-codificado, o core.hooksPath puesto por entorno o editando .git/config. De un
+codificado, un prefijo con opción y valor (`sudo -u otra …`), restaurar el hook
+con git, o core.hooksPath puesto por entorno o editando .git/config. De un
 intérprete (`python -c`, `node -e`) solo ve la escritura evidente al registro;
 el sello visible solo se vigila en Edit/Write; y en PowerShell mira más grueso
 (puede preguntar por una lectura). La verificación dura sigue siendo sello.py
@@ -218,14 +219,8 @@ def revisa_tramos(comando: str, donde: str, en_stark: bool, nivel: int = 0) -> N
             revisa_tramos(" ".join(p[1:] if nombre == "eval" else p[c + 1:c + 2]), donde, en_stark, nivel + 1)
         if nombre in ("cd", "pushd", "set-location") and len(p) > 1:  # lo que sigue es relativo a esa carpeta
             donde = posixpath.join(donde, p[1])
-        modifica = {nombre, " ".join([nombre] + p[1:2])} & MODIFICA or (
-            nombre in ("sed", "perl") and any(re.match(r"-\w*i|--in-place", a) for a in p[1:]))
-        for ruta in destinos + (p[1:] if modifica else p[-1:] if nombre in COPIA else []):
-            vigilado(posixpath.normpath(posixpath.join(donde, ruta)), ruta if en_stark else "")
-        if nombre != "git":
-            continue
-        sub, args, i = "", [], 1
-        while i < len(p):
+        sub, args, i = "", p[1:], 1
+        while nombre == "git" and i < len(p):  # el subcomando de git, saltando sus opciones (-C carpeta, -c k=v…)
             if p[i] in GIT_CON_VALOR:
                 if p[i] == "-c" and i + 1 < len(p) and p[i + 1].lower().startswith("core.hookspath") and en_stark:
                     pregunta("stark · cambiar core.hooksPath deja SIN efecto el candado pre-push de este repo. ¿Seguro?")
@@ -235,6 +230,14 @@ def revisa_tramos(comando: str, donde: str, en_stark: bool, nivel: int = 0) -> N
             else:
                 sub, args = p[i], p[i + 1:]
                 break
+        modifica = {nombre, f"{nombre} {sub}"} & MODIFICA or (
+            nombre in ("sed", "perl") and any(re.match(r"-\w*i|--in-place", a) for a in p[1:]))
+        # Restaurar con git: se vigila el registro, no el candado (una rama puede llamarse fix/pre-push).
+        restaura = sub in ("checkout", "restore")
+        for ruta in destinos + (args if modifica else p[-1:] if nombre in COPIA else []):
+            vigilado(posixpath.normpath(posixpath.join(donde, ruta)), ruta if en_stark and not restaura else "")
+        if nombre != "git":
+            continue
         if sub == "push" and en_stark and any(len(a) > 5 and "--no-verify".startswith(a) for a in args):
             pregunta(
                 "stark · `git push --no-verify` SALTA el candado: el código llegaría al remoto sin sello "

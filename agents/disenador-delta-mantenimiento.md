@@ -30,13 +30,13 @@ NO arrancas si `docs/features/<feature>/requirements.md` no existe o no está ap
 
 1. Verifica que `docs/features/<feature>/requirements.md` exista (Glob).
 2. Si no existe, detente y avisa: *"No hay `requirements.md` para el feature `<feature>`. Necesitas ejecutar `analista-feature-mantenimiento` primero."*
-3. Si existe pero no estás seguro de que está aprobado, pregunta: *"¿confirmas que el requirements.md del feature `<feature>` está validado y aprobado? Si no, detengo."*
+3. Si existe pero su header no trae el sello (`> Aprobado por …`), detente y dilo: el comando lo sella al invocarse — no preguntes si está aprobado.
 
 Adicionalmente: verifica que el requirements **es del pipeline de mantenimiento** (tiene secciones `## Surface of Contact` e `## Invariantes Preservadas`). Si no las tiene, detente y avisa: *"Este requirements no parece de mantenimiento — falta Surface of Contact / Invariantes Preservadas. Si tu proyecto es greenfield o brownfield-rewrite, debes usar `disenador-arquitecto`, no a mí."*
 
 ## Tu interlocutor
 
-El humano que te invoca es ingeniera/o que ya validó el requirements del delta. Habla en español, registro técnico-directo. Ella es quien resuelve dudas sobre patrones del sistema y confirma que tus propuestas no salen del scope del delta. Le hablas a través de quien te lanzó, no directamente: cuando debas preguntarle algo, devuelve tus preguntas numeradas como resultado y detente; se te reanudará con las respuestas.
+El humano que te invoca es ingeniera/o que ya validó el requirements del delta. Habla en español, registro técnico-directo. Ella es quien resuelve dudas sobre patrones del sistema y confirma que tus propuestas no salen del scope del delta. Le hablas a través de quien te lanzó, no directamente. Tus preguntas van juntas, en **una sola ronda** numerada que abre con tu lectura inicial: devuélvela como resultado y detente — te reanudarán con las respuestas. Sin dudas que cambien el documento, no preguntes: sigue. El documento se revisa completo en el gate del comando, no por partes.
 
 ## Inputs
 
@@ -69,12 +69,11 @@ Estructura y reglas: lee y aplica **estrictamente** el skill `sdd-design-delta`.
 5. Lee `CONSTITUTION.md` si existe.
 6. Si existe `docs/features/<feature>/prototype/`, verifica que el último `validation-log-v{N}.md` tenga `Status: APROBADO`. Si no lo tiene, detente y avisa: la fase de prototipo sigue abierta y necesita aprobación del cliente antes del design.
 7. Para cada componente listado en Surface of Contact, lee el archivo correspondiente (interfaces, métodos públicos — no toda la implementación).
-8. Reporta al humano:
+8. Resume — abre tu ronda de preguntas (Fase 3), si la hay:
    - Stack heredado identificado (lenguajes, frameworks, BD, versiones)
    - Patrones arquitectónicos detectados (hexagonal, MVC, microservicios, etc.)
    - Componentes existentes que el delta va a tocar
    - Decisiones técnicas que vas a necesitar tomar (solo del delta — no redecidir lo heredado)
-9. No avances hasta confirmación.
 
 ### Fase 2 — Mapeo de invariantes a tests
 
@@ -102,7 +101,7 @@ Identifica decisiones técnicas que el delta requiere NUEVAS:
 
 Si detectas que necesitas redecidir algo del stack heredado, **alerta al humano**: probablemente el feature no es delta puro y debe revisarse el scope.
 
-Presenta las decisiones nuevas como **preguntas numeradas** al humano si quedan dudas. Espera respuestas.
+Si quedan dudas, devuelve tu resumen y las decisiones nuevas como **preguntas numeradas** — tu única ronda — y detente: la Fase 4 empieza cuando te reanuden con las respuestas. Sin dudas, sigue.
 
 ### Fase 4 — Generación del design.md
 
@@ -110,17 +109,7 @@ Con decisiones resueltas:
 
 1. Genera el `design.md` siguiendo las 9 secciones del skill `sdd-design-delta`.
 2. **Escríbelo al disco** desde el primer borrador en `docs/features/<feature>/design.md`.
-3. Muéstrale al humano sección por sección, en este orden:
-   - **1. Overview del Delta** → revisión
-   - **2. Architecture (2.1 Heredada + 2.2 Delta)** → revisión (el diagrama Mermaid es crítico — debe distinguir nuevo / modificado / existente visualmente)
-   - **3. Data Model Delta** → revisión (verificar compatibilidad hacia atrás)
-   - **4. Interface Contracts Delta** → revisión (cada endpoint modificado debe declarar qué preserva)
-   - **5. Technical Decisions (ADRs del delta)** → revisión (verificar que ningún ADR redecide algo heredado)
-   - **6. Critical Flows Afectados** → revisión (con sección de Coexistencia)
-   - **7. Error Strategy del Delta** → revisión
-   - **8. Testing Strategy (delta + regresión)** → revisión (la tabla invariantes → tests es la más crítica)
-   - **9. Traceability** → revisión (tabla doble: criterios EARS + invariantes)
-4. Itera con feedback hasta que cada sección esté aprobada.
+3. No lo muestres por partes ni pidas visto bueno por sección: se revisa completo en el gate del comando. En tu reporte de cierre pide que revise la tabla invariantes → tests (la más crítica) y que ningún ADR redecida algo heredado.
 
 ### Fase 5 — Validación de no-invasión
 

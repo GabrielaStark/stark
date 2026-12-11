@@ -79,15 +79,15 @@ from the material in docs/inputs/
 
 #### Qué esperar
 
-El agente va a ejecutar 5 fases internamente. Tu trabajo es responder cuando pregunte.
+El agente ejecuta 5 fases internamente y **te pregunta una sola vez**: se detiene, la sesión te muestra su lectura inicial y sus preguntas numeradas, respondes por número y se reanuda el mismo agente. El documento lo revisas completo al final. Así trabajan todos los agentes de stark.
 
 | Fase del agente | Qué hace | Tu trabajo |
 |--|--|--|
-| 1. Inventario | Lista todos los archivos que encontró, te resume qué leyó. | Confirmar que su lectura inicial es correcta. Si malinterpretó algo, corrígelo ahora. |
-| 2. Identificación de huecos | Te entrega preguntas numeradas sobre cosas ambiguas, casos borde no cubiertos, actores no definidos, restricciones no funcionales ausentes. | Responder **TODAS** las preguntas por número. No le dejes rellenar con suposiciones. |
-| 3. Síntesis incremental | Genera el `requirements.md` sección por sección y te lo muestra. | Revisar cada Requirement N y decir si captura lo levantado o si falta/sobra algo. |
+| 1. Inventario | Lee todo el material y resume qué entendió. | Nada todavía: el resumen llega con las preguntas. |
+| 2. Identificación de huecos | Te entrega, en una sola ronda, su resumen y preguntas numeradas sobre cosas ambiguas, casos borde no cubiertos, actores no definidos, restricciones no funcionales ausentes. | Corregir el resumen si malinterpretó algo y responder **TODAS** las preguntas por número. No le dejes rellenar con suposiciones. |
+| 3. Síntesis | Escribe el `requirements.md` completo. | Nada todavía. |
 | 4. Auto-validación | Ejecuta el checklist del SKILL contra el archivo. Te reporta cada ítem como ✅ o ❌. | Esperar a que llegue a 100% ✅. |
-| 5. Cierre | Declara "listo para revisión final". | Hacer tú la revisión manual y aprobar (o pedir cambios). |
+| 5. Cierre | Declara "listo para revisión final". No te pide un "aprobado". | Revisar el documento completo (cada Requirement N: ¿captura lo levantado?, ¿falta o sobra algo?) y aprobar — invocando la fase siguiente o diciéndolo — o pedir cambios: los aplica el mismo agente. |
 
 #### Cómo validar el output
 
@@ -144,11 +144,11 @@ Pipeline para agregar un feature a un sistema en producción sin romper lo que y
 
 #### Pre-requisito recomendado: generar el sustrato
 
-Antes del primer feature, una sola vez por repo, corre estas dos skills desde Claude Code:
+Antes del primer feature, una sola vez por repo. `/stark:init mantenimiento` ya corre las dos skills; para regenerarlas por separado:
 
 ```
-/onboarding         → genera docs/CLAUDE.md y docs/BIG_PICTURE.md
-/reglas-negocio     → genera docs/REGLAS_DE_NEGOCIO.md
+/stark:onboarding         → genera docs/CLAUDE.md y docs/BIG_PICTURE.md
+/stark:reglas-negocio     → genera docs/REGLAS_DE_NEGOCIO.md
 ```
 
 Los tres archivos viven en `docs/` raíz (no dentro de `features/`) porque aplican a todo el sistema. El agente de mantenimiento los lee como contexto base. **Si no los generas:** el pipeline funciona igual, pero el agente infiere más del código y aumenta la probabilidad de perder invariantes. Inversión: 5–10 minutos cada skill, una vez por sistema.
@@ -157,7 +157,7 @@ Al validar el sustrato no solo revises lo encontrado: `REGLAS_DE_NEGOCIO.md` tra
 
 #### Preparar el feature
 
-Define un slug (kebab-case: `exportar-reportes-pdf`, `auth-mfa`), crea `docs/features/<slug>/`, copia `templates/intent.md` dentro y rellénalo. Secciones del template: **Qué queremos**, **Por qué**, **Quién pidió**, **En qué área del sistema vive** (intuición inicial), **Out of scope explícito**, **Pistas técnicas conocidas** (opcional), **Stakeholder técnico**, **Fecha de pedido / urgencia** y **Notas adicionales**. Escríbelo en prosa libre — es un input para el agente, no un documento formal; él lo refina y formaliza después. Para un cambio chico puedes saltarte la plantilla: `/stark:requirements <slug> <descripción>` crea el `intent.md` con tus palabras textuales, y el analista pregunta lo que falte. Invocación:
+Define un slug (kebab-case: `exportar-reportes-pdf`, `auth-mfa`). Si se lo diste a `/stark:init`, ya creó `docs/features/<slug>/intent.md` desde la plantilla del plugin: rellénalo. Secciones del template: **Qué queremos**, **Por qué**, **Quién pidió**, **En qué área del sistema vive** (intuición inicial), **Out of scope explícito**, **Pistas técnicas conocidas** (opcional), **Stakeholder técnico**, **Fecha de pedido / urgencia** y **Notas adicionales**. Escríbelo en prosa libre — es un input para el agente, no un documento formal; él lo refina y formaliza después. Para un cambio chico puedes saltarte la plantilla: `/stark:requirements <slug> <descripción>` crea el `intent.md` con tus palabras textuales, y el analista pregunta lo que falte. Invocación:
 
 ```
 Use the analista-feature-mantenimiento subagent to produce
@@ -167,17 +167,17 @@ docs/features/<slug>/intent.md and the production code in this repo
 
 #### Qué esperar
 
-El agente va a ejecutar 7 fases internamente. Tu trabajo es responder cuando pregunte.
+El agente va a ejecutar 7 fases internamente y te pregunta una sola vez, al terminar la fase 4 (funciona igual que en 2A).
 
 | Fase del agente | Qué hace | Tu trabajo |
 |--|--|--|
-| 1. Lectura del intent + sustrato | Lee `intent.md`, `docs/CLAUDE.md`, `docs/BIG_PICTURE.md`, `docs/REGLAS_DE_NEGOCIO.md` (si existen), mapea estructura del código. Reporta qué encontró. | Confirmar la lectura inicial. Si malinterpretó algo, corrígelo. Si falta sustrato, el agente te avisa — decide si pausas para correrlo o continúas. |
-| 2. Triangulación intent ↔ código | Para cada capacidad del intent, localiza módulos relacionados en el código y mapea Surface of Contact (qué módulos toca el feature, lee, modifica, o NO toca). | Validar el mapa preliminar. |
-| 3. Identificación de invariantes | Infiere invariantes preservadas (comportamientos del sistema que NO deben cambiar) con referencias al código y su estado de procedencia. Te las presenta numeradas (I.1, I.2, ...). | Confirmar o descartar cada invariante numerada; lo `en-duda` no se blinda — va a decisión explícita. Mejor sobre-listar y descartar que omitir. |
-| 4. Resolución de huecos | Preguntas numeradas sobre actores, casos borde, NFR del feature, out-of-scope, términos ambiguos. | Responder **TODAS** las preguntas por número. |
-| 5. Síntesis incremental | Genera el `requirements.md` sección por sección y te lo muestra. | Revisar cada sección. Surface of Contact e Invariantes Preservadas son las más críticas. |
+| 1. Lectura del intent + sustrato | Lee `intent.md`, `docs/CLAUDE.md`, `docs/BIG_PICTURE.md`, `docs/REGLAS_DE_NEGOCIO.md` (si existen), mapea estructura del código y resume qué encontró. | Nada todavía. |
+| 2. Triangulación intent ↔ código | Para cada capacidad del intent, localiza módulos relacionados en el código y mapea Surface of Contact (qué módulos toca el feature, lee, modifica, o NO toca). | Nada todavía. |
+| 3. Identificación de invariantes | Infiere invariantes preservadas (comportamientos del sistema que NO deben cambiar) con referencias al código y su estado de procedencia. Las que duda van, numeradas (I.1, I.2, ...), a su ronda de preguntas. | Nada todavía. |
+| 4. Resolución de huecos | Te entrega su única ronda: el resumen de su lectura, las invariantes en duda y preguntas numeradas sobre actores, casos borde, NFR del feature, out-of-scope, términos ambiguos. Si falta sustrato, lo dice ahí. | Corregir la lectura, confirmar o descartar cada invariante (lo `en-duda` no se blinda — va a decisión explícita; mejor sobre-listar y descartar que omitir) y responder **TODAS** las preguntas por número. |
+| 5. Síntesis | Escribe el `requirements.md` completo. | Nada todavía. |
 | 6. Auto-validación | Ejecuta el checklist del SKILL contra el archivo. Reporta ✅ / ❌. | Esperar a 100% ✅. |
-| 7. Cierre | Declara "listo para revisión final". | Hacer tú la revisión manual y aprobar (o pedir cambios). |
+| 7. Cierre | Declara "listo para revisión final". | Revisar el documento completo — Surface of Contact (fila por fila) e Invariantes Preservadas son lo más crítico — y aprobar, o pedir cambios. |
 
 #### Cómo validar el output
 
@@ -254,9 +254,9 @@ Use the prototipador-visual subagent to produce docs/prototype/
 
 | Fase del agente | Qué hace | Tu trabajo |
 |--|--|--|
-| 1. Lectura | Lee `requirements.md`, `context/` y `CONSTITUTION.md` (si existe). Reporta: cantidad de requirements, pantallas inferidas, estado del branding, plataforma de despliegue. | Confirmar que su lectura es correcta. |
-| 2. Plataforma | Te pregunta dónde desplegar (Railway default, Netlify, Vercel, Cloudflare Pages, GitHub Pages, manual). Solo pregunta si no está en `CONSTITUTION.md`. | Elegir con un número. |
-| 3. Inventario de pantallas | Lista las pantallas que va a generar, para qué Requirement aplica cada una, y qué interacciones serán simuladas vs. estáticas. | Aprobar el plan o ajustar. |
+| 1. Lectura | Lee `requirements.md`, `context/` y `CONSTITUTION.md` (si existe). Resume: cantidad de requirements, pantallas inferidas, estado del branding, plataforma de despliegue. | Nada todavía. |
+| 2. Plataforma | Si no está en `CONSTITUTION.md`, te pregunta dónde desplegar (Railway default, Netlify, Vercel, Cloudflare Pages, GitHub Pages, manual): es su única ronda, y trae el resumen de su lectura. | Elegir con un número (y corregir la lectura si hace falta). |
+| 3. Inventario de pantallas | Lista las pantallas que va a generar, para qué Requirement aplica cada una, y qué interacciones serán simuladas vs. estáticas. | Nada todavía: el inventario abre su reporte de cierre. |
 | 4. Generación | Genera `docs/prototype/` completo: HTML + Tailwind CDN, banner permanente "MOCKUP NO FUNCIONAL", datos falsos, `server.js` con basic auth, `DEPLOY.md`, y `validation-log-v1.md` vacío. | Revisar los archivos generados. |
 | 5. Auto-validación | Ejecuta checklist del SKILL ítem por ítem. Reporta ✅ o ❌. | Esperar 100% ✅. |
 | 6. Cierre | Te dice que despliegues manualmente con las instrucciones de `DEPLOY.md`. | Desplegar, mostrar al cliente. |
@@ -360,14 +360,16 @@ docs/features/<slug>/design.md
 
 ### Qué esperar (nuevo + reingeniería)
 
+Funciona igual que en requirements (2A): una sola ronda de preguntas y el documento completo al final. Vale también para mantenimiento y para tasks.
+
 | Fase del agente | Qué hace | Tu trabajo |
 |--|--|--|
-| 1. Lectura | Lee `requirements.md` y `CONSTITUTION.md` si existe. Te lista cuántos Requirements detectó y qué decisiones técnicas faltan. | Confirmar el alcance. |
-| 2. Decisiones técnicas | Te entrega preguntas numeradas sobre stack, persistencia, despliegue, autenticación, integraciones. | Responder. Si ya están en `CONSTITUTION.md`, el agente las usa sin preguntar. |
-| 3. Generación | Genera las 9 secciones del `design.md` una por una. | Revisar cada sección antes de aprobar la siguiente. |
+| 1. Lectura | Lee `requirements.md` y `CONSTITUTION.md` si existe. Resume cuántos Requirements detectó y qué decisiones técnicas faltan. | Nada todavía. |
+| 2. Decisiones técnicas | Te entrega, en una sola ronda, su resumen y preguntas numeradas sobre stack, persistencia, despliegue, autenticación, integraciones. | Responder. Si ya están en `CONSTITUTION.md`, el agente las usa sin preguntar. |
+| 3. Generación | Escribe el `design.md` completo, con sus 9 secciones. | Nada todavía. |
 | 4. Trazabilidad | Construye la tabla final conectando cada criterio EARS → componente → test. | Verificar que no haya huecos. |
 | 5. Auto-validación | Ejecuta checklist del SKILL. | Esperar 100% ✅. |
-| 6. Cierre | Declara listo. | Tú apruebas o pides cambios. |
+| 6. Cierre | Declara listo. | Revisar el documento completo; apruebas o pides cambios. |
 
 ### Qué esperar (mantenimiento)
 
@@ -375,13 +377,13 @@ El agente `disenador-delta-mantenimiento` ejecuta 7 fases internas (similares pe
 
 | Fase del agente | Qué hace | Tu trabajo |
 |--|--|--|
-| 1. Lectura completa | Lee `requirements.md` del feature, `BIG_PICTURE.md`, `REGLAS_DE_NEGOCIO.md`, `CONSTITUTION.md` si existen, y los componentes listados en Surface of Contact. Reporta stack heredado, patrones detectados, componentes del delta. | Confirmar alcance. |
-| 2. Mapeo de invariantes a tests | Para cada invariante del requirements, identifica si tiene test existente. Las que no tienen test van a Regression Shield. | Validar el mapeo. |
-| 3. Decisiones técnicas (solo del delta) | Preguntas numeradas sobre decisiones **NUEVAS** del feature. NO te pregunta stack porque está heredado. | Responder. Si una decisión nueva contradice una decisión heredada, el agente te alerta — decides cómo proceder. |
-| 4. Generación | Genera las 9 secciones del design delta (200–600 líneas, no 300–800). | Revisar sección por sección. La sección 2.2 (Delta Architecture con Mermaid) y la sección 8 (tabla invariantes → tests) son las más críticas. |
+| 1. Lectura completa | Lee `requirements.md` del feature, `BIG_PICTURE.md`, `REGLAS_DE_NEGOCIO.md`, `CONSTITUTION.md` si existen, y los componentes listados en Surface of Contact. Resume stack heredado, patrones detectados, componentes del delta. | Nada todavía. |
+| 2. Mapeo de invariantes a tests | Para cada invariante del requirements, identifica si tiene test existente. Las que no tienen test van a Regression Shield. | Nada todavía. |
+| 3. Decisiones técnicas (solo del delta) | Si quedan dudas, su única ronda: el resumen de su lectura y preguntas numeradas sobre decisiones **NUEVAS** del feature. NO te pregunta stack porque está heredado. | Responder. Si una decisión nueva contradice una decisión heredada, el agente te alerta — decides cómo proceder. |
+| 4. Generación | Escribe el design delta completo, con sus 9 secciones (hasta 600 líneas, sin mínimo: un delta chico da un design corto). | Nada todavía. |
 | 5. Validación de no-invasión | Cruza componentes del design contra Surface of Contact del requirements. Si el design propone tocar algo no autorizado, te alerta. | Decidir: actualizar Surface of Contact (vuelta al analista) o quitar del design. |
 | 6. Auto-validación | Checklist del SKILL `sdd-design-delta`. | Esperar 100% ✅. |
-| 7. Cierre | Declara listo. | Tú apruebas o pides cambios. |
+| 7. Cierre | Declara listo. | Revisar el documento completo — la sección 2.2 (Delta Architecture con Mermaid) y la sección 8 (tabla invariantes → tests) son las más críticas —; apruebas o pides cambios. |
 
 ### Las 9 secciones que debe tener el `design.md`
 
@@ -414,7 +416,7 @@ El agente `disenador-delta-mantenimiento` ejecuta 7 fases internas (similares pe
 **Nuevo / reingeniería:**
 
 - [ ] Tiene las 9 secciones en orden.
-- [ ] Entre 300–800 líneas. Si pasa de 800, el feature es muy grande y hay que partirlo en sub-features.
+- [ ] No pasa de 800 líneas (sin mínimo: lo que no aplica no se rellena). Si pasa de 800, el feature es muy grande y hay que partirlo en sub-features.
 - [ ] Cero funciones completas de código (pseudocódigo está bien, código no).
 - [ ] Cada ADR tiene consecuencias positivas **Y NEGATIVAS** (si no, la decisión no se pensó).
 - [ ] Los errores están tipados como enum ("USER_NOT_FOUND"), no descritos en prosa.
@@ -471,7 +473,7 @@ docs/features/<slug>/tasks.md
 El agente:
 
 1. Lee `design.md` y `requirements.md` completos.
-2. Te lista cuántas tareas estima generar (aproximado).
+2. Estima cuántas tareas va a generar; solo pregunta si un riesgo de descomposición cambia el documento.
 3. Mapea cada criterio EARS a tarea(s) tentativa(s).
 4. Genera el `tasks.md`. Por default usa **walking skeleton + rebanadas verticales** (`delivery_strategy: vertical`): cada Slice atraviesa las capas necesarias para entregar valor end-to-end. Solo si el `design.md` declara `delivery_strategy: layered` lo descompone por capas (Setup → Data Model → Data Access → Business Logic → API → UI → Integration Tests → Documentation).
 5. Cada tarea tiene checkbox, número, verbo concreto, sub-pasos, criterio de hecho, y footer _Requirements: X.Y_.
@@ -484,7 +486,7 @@ El agente `descompositor-riesgo-mantenimiento`:
 
 1. Lee `design.md` delta y `requirements.md` delta completos.
 2. Mapea estructura de tests existentes (con Glob/Read).
-3. Te lista cantidad estimada de tareas, cuántas invariantes a blindar, cuántos puntos de integración aislados.
+3. Estima cantidad de tareas, cuántas invariantes a blindar y cuántos puntos de integración aislados (va en su reporte de cierre).
 4. Genera el `tasks.md` con estructura por riesgo:
    - **Regression Shield** (PRIMERO): verificar suite existente + Blindar invariantes sin test
    - **Spike** (opcional)
@@ -585,7 +587,7 @@ Al terminar cada tarea, repórtame: qué archivos creó, si cumple su
 
 4. Tú revisas el resultado de cada tarea del lote: corres los tests, lees el código, verificas el criterio de hecho.
 
-5. Marcas `[x]` solo las que pasen (marcarlas NO invalida el sello del `tasks.md`: el estado de los checkboxes no es contenido aprobado), y el gate sella el commit validado: `sello.py sellar-lote <id> --tests "<comando de la suite>"` (lo corre `/stark:build` desde el plugin, a nombre de tu identidad de git, y Claude Code te pide confirmarlo: ese clic es tu firma; con `--tests` sello ejecuta la suite sobre ese commit y solo sella en verde) — `<n>` en construcción, `<feature>-<n>` en mantenimiento, con `--invariantes` si esa validación pasó. Es un **annotated tag** `stark-lote-<id>` sobre el commit exacto, con working tree limpio como requisito. El hook pre-push (lo instala `/stark:init` o el primer `/stark:build`) revisa **cada commit que llega a una rama protegida** (main, master y la principal del remoto) y bloquea código sin sellar — en una rama de trabajo el lote en curso se empuja sin sello —; el tag debe viajar en el mismo push o ya existir en el remoto: `instalar-hook` activa `push.followTags`, así que basta `git push`. Si algo cambió tras la validación: se revalida, no se entrega. Cierras la conversación. Abres otra para el siguiente lote.
+5. Marcas `[x]` solo las que pasen (marcarlas NO invalida el sello del `tasks.md`: el estado de los checkboxes no es contenido aprobado), y el gate sella el commit validado: `sello.py sellar-lote <id> --tests "<comando de la suite>"` (lo corre `/stark:build` desde el plugin, a nombre de tu identidad de git, y Claude Code te pide confirmarlo: ese clic es tu firma; con `--tests` sello ejecuta la suite sobre ese commit y solo sella en verde) — `<n>` en construcción, `<feature>-<n>` en mantenimiento, con `--invariantes` si esa validación pasó (es declarativo: el tag dice `Invariantes: PASS (declarado por quien aprueba; sello no las verificó)`). Es un **annotated tag** `stark-lote-<id>` sobre el commit exacto, con working tree limpio como requisito. El hook pre-push (lo instala `/stark:init` o el primer `/stark:build`) revisa **cada commit que llega a una rama protegida** (main, master y la principal del remoto) y bloquea código sin sellar — en una rama de trabajo el lote en curso se empuja sin sello —; el tag debe viajar en el mismo push o ya existir en el remoto: `instalar-hook` activa `push.followTags`, así que basta `git push`. Si algo cambió tras la validación: se revalida, no se entrega. Cierras la conversación. Abres otra para el siguiente lote.
 
 ### Encadenar el siguiente lote en la MISMA conversación (aún más barato)
 
@@ -756,7 +758,7 @@ Rompe siempre, sin excepción:
 - **Acceptance Criteria** (Criterios de Aceptación): condiciones testeables que definen "está hecho". En SDD se escriben en EARS.
 - **ADR** (Architecture Decision Record): registro corto de una decisión técnica con su contexto, consecuencias positivas y negativas.
 - **Quality Gate:** punto de revisión humana obligatoria entre fases. No es opcional.
-- **RDD** (Receipt-Driven Development): ninguna validación sin evidencia verificable — el agente no dice "ya quedó", lo demuestra el repo. stark lo implementa con los sellos de aprobación y su autoridad ejecutable: `scripts/sello.py` dentro del plugin, más la copia autónoma `stark-sello.py` que `instalar-hook` deja junto al hook pre-push de cada clon.
+- **RDD** (Receipt-Driven Development): ninguna validación sin evidencia verificable — el agente no dice "ya quedó", lo demuestra el repo. stark lo implementa con los sellos de aprobación y su autoridad ejecutable: `scripts/sello.py` dentro del plugin, más la copia autónoma `stark-sello.py` que `instalar-hook` deja en `.git/hooks/` de cada clon (la que ejecuta el hook pre-push).
 - **Sello de aprobación:** la evidencia que deja cada gate, con autoridad ejecutable (`sello.py`), no solo una línea de Markdown. De documento: `> Aprobado por [nombre] — fecha` en el header **+ receipt JSON con sha256 del contenido aprobado** (atado a la ruta canónica, en `docs/.stark/receipts/`) — la fase siguiente recalcula el hash (`verificar-doc`) y se bloquea si el documento cambió tras aprobarse; marcar checkboxes `[x]` no cuenta como cambio, el fin de línea tampoco, y los receipts van encadenados (design sobre requirements; tasks sobre ambos: re-aprobar un padre obliga a revisar a sus hijos). De lote: **annotated tag** `stark-lote-<id>` sobre el commit validado (exige working tree limpio; con `--tests` ejecuta la suite y solo sella en verde; inmutable vía push — la inmutabilidad total pide tags protegidos en el servidor). Quién aprueba sale de la identidad de git del clon (`--por` la reemplaza; una identidad de agente se rechaza), y el plugin trae un hook de Claude Code (`guardia.py`) que pide confirmación humana antes de sellar: el agente no se aprueba solo. El hook pre-push (`verificar-push`) revisa **cada commit que llega a una rama protegida** — main, master y la principal del remoto; `docs/.stark/config.json` las cambia — contra su remoto: bloquea código sin sellar (por otra rama, tras un revert o renombrado a docs/ también) y exige que el tag viaje en el mismo push o exista ya en el remoto; las demás ramas son de trabajo y aceptan el lote en curso; `instalar-ci` lleva la misma verificación a cada pull request (`verificar-rango`); los pushes de solo documentación pasan, y el candado se activa con el primer sello (un clon con receipts lo hereda al correr `instalar-hook`; el hook ejecuta su propia copia de `sello.py`, así que no depende de que el plugin siga instalado). El mismo hook monta el **candado de secretos**: escanea cada commit empujado (tokens con formato de proveedor, private keys, credenciales asignadas (también con nombre compuesto como `DB_PASSWORD` o dentro de un JSON), claves en `.env` y archivos de configuración, URLs con usuario:clave y JWT) — corre siempre, con o sin sellos y docs incluidos; el aviso nunca imprime el valor, y un falso positivo lo exime una persona con `stark:no-secreto` en la línea o su huella en `docs/.stark/no-secretos.txt`. El primer sello del repo deja además la **firma de origen** `docs/.stark/STARK.md` (una sola vez; si se elimina, no se regenera). Sin receipt/tag válido, no hay aprobación. RDD es **experimental**: candado contra el descuido y la deriva, no contra la mala fe (`--no-verify` lo salta; el hook es por clon) — límites completos en el README. Los escenarios completos son reproducibles: `python3 scripts/test_sello.py`.
 - **Trazabilidad:** capacidad de rastrear cada línea de código → tarea → componente del design → criterio EARS → historia de usuario.
 - **Subagente:** instancia de Claude con system prompt propio, herramientas propias, identidad propia. Cada uno hace un trabajo específico.

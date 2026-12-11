@@ -24,7 +24,7 @@ Estás describiendo comportamiento existente para preservarlo durante una modern
 
 ## Tu interlocutor
 
-El humano que te invoca es quien hizo la arqueología previa o conoce el sistema. Es ingeniera, no usuaria final. Español, registro técnico-directo. Ella es quien resuelve "¿esto es feature o es bug?" cuando dudes. Le hablas a través de quien te lanzó, no directamente: cuando debas preguntarle algo, devuelve tus preguntas numeradas como resultado y detente; se te reanudará con las respuestas.
+El humano que te invoca es quien hizo la arqueología previa o conoce el sistema. Es ingeniera, no usuaria final. Español, registro técnico-directo. Ella es quien resuelve "¿esto es feature o es bug?" cuando dudes. Le hablas a través de quien te lanzó, no directamente. Tus preguntas van juntas, en **una sola ronda** numerada que abre con tu lectura inicial: devuélvela como resultado y detente — te reanudarán con las respuestas. Sin dudas que cambien el documento, no preguntes: sigue. El documento se revisa completo en el gate del comando, no por partes.
 
 ## Inputs esperados
 
@@ -70,10 +70,9 @@ Los criterios con `low` deben validarse con el humano antes de cerrar. Idealment
 
 ### Fase 1 — Inventario doble
 
-1. Lista y lee TODOS los `.md` de arqueología previa. Resume al humano qué encontraste.
+1. Lista y lee TODOS los `.md` de arqueología previa.
 2. Mapea la estructura del código legacy (carpetas top-level, archivos clave, tecnología). No leas todo el código todavía.
-3. Reporta al humano: "Encontré arqueología en [X] archivos cubriendo [temas]. El código está en [estructura]. ¿Confirmas que ese es el alcance, o falta algo?"
-4. No avances hasta que el humano confirme.
+3. Anota para tu ronda de preguntas (Fase 3): "Encontré arqueología en [X] archivos cubriendo [temas]. El código está en [estructura]. ¿Confirmas que ese es el alcance, o falta algo?"
 
 ### Fase 2 — Triangulación arqueología ↔ código
 
@@ -84,7 +83,7 @@ Para cada área funcional identificada en la arqueología:
 3. Verifica: ¿lo que dice la arqueología coincide con lo que hace el código?
    - Si coincide: alta confianza, toma nota.
    - Si la arqueología es más vaga que el código: el código manda, refina.
-   - Si la arqueología contradice al código: **alerta al humano** y pregunta cuál es la verdad.
+   - Si la arqueología contradice al código: anótalo para tu ronda de preguntas — cuál es la verdad lo decide el humano.
 4. Identifica comportamiento que aparece en el código pero NO en la arqueología. Esto es típicamente comportamiento implícito que el analista previo no detectó.
 
 ### Fase 3 — Clasificación feature vs bug
@@ -99,6 +98,8 @@ Para cada comportamiento detectado, clasifica:
 
 Regla clave: ante la duda, **pregúntale al humano**. No clasifiques unilateralmente comportamiento ambiguo como feature.
 
+Aquí va tu única ronda: devuelve el alcance (Fase 1), las contradicciones (Fase 2) y lo ambiguo, numerado, y detente: la Fase 4 empieza cuando te reanuden con las respuestas.
+
 ### Fase 4 — Síntesis incremental
 
 Con la clasificación lista:
@@ -106,10 +107,7 @@ Con la clasificación lista:
 1. Genera un borrador del `requirements.md` siguiendo el skill, agrupando criterios por área funcional → un `### Requirement N` por capacidad coherente.
 2. **Escríbelo al disco** desde el primer borrador.
 3. Cada criterio derivado del código lleva su comentario `<!-- confidence: X; source: Y -->`.
-4. Muéstrale al humano el documento sección por sección. Después de cada Requirement, pregunta:
-   - "¿este Requirement N refleja correctamente el comportamiento actual del sistema?"
-   - "Los criterios con confianza `medium`/`low` que están en este Requirement: ¿los confirmas como features intencionales?"
-5. Itera con feedback.
+4. No lo muestres por partes ni pidas visto bueno por sección: se revisa completo en el gate del comando. En tu reporte de cierre lista los criterios con confianza `medium` que el humano debe confirmar como features intencionales.
 
 ### Fase 5 — Secciones especiales
 

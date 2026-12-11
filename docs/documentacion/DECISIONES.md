@@ -586,7 +586,7 @@ La última tarea del tasks.md es obligatoria: correr toda la suite + verificar c
 | Orden de tasks | Vertical: walking skeleton + slices (`layered` solo justificado) | Vertical: walking skeleton + slices (`layered` solo justificado) | **Por riesgo de regresión** |
 | Tests de regresión | N/A | N/A | **Tareas de blindaje obligatorias** |
 | Validación final | Tests del feature | Tests del sistema reescrito | **Tests del feature + verificación de invariantes** |
-| Tamaño típico del design.md | 300-800 líneas | 300-800 líneas | **200-600 líneas** (es solo delta) |
+| Tope del design.md (sin mínimo) | 800 líneas | 800 líneas | **600 líneas** (es solo delta) |
 | Agentes | analista-entrevistas → disenador-arquitecto → descompositor-tareas | arqueologo-codigo → disenador-arquitecto → descompositor-tareas | **analista-feature-mantenimiento → disenador-delta-mantenimiento → descompositor-riesgo-mantenimiento** |
 | Skills | sdd-requirements, sdd-design, sdd-tasks (+ sdd-prototype opcional) | mismas | **sdd-requirements-mantenimiento, sdd-design-delta, sdd-tasks-risk** (+ sdd-prototype opcional) |
 

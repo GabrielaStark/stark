@@ -20,7 +20,7 @@ Enruta según el caso de uso:
 - NUEVO / REINGENIERÍA → Use the disenador-arquitecto subagent to produce `docs/design.md`.
 - MANTENIMIENTO → Use the disenador-delta-mantenimiento subagent to produce `docs/features/$ARGUMENTS/design.md`, diseñando solo el delta sobre la arquitectura heredada e inmutable.
 
-Si el agente devuelve preguntas, muéstraselas al humano tal cual, numeradas; espera su respuesta y **reanuda a ese mismo agente** con ella — no lances uno nuevo: perdería lo ya leído.
+Si el agente devuelve preguntas, muéstraselas al humano tal cual, numeradas, y espera su respuesta. Con ella —o con los cambios que pida al revisar el documento— **reanuda a ese mismo agente**: no lances uno nuevo, perdería lo ya leído.
 
 El campo `delivery_strategy` del Overview del design (`vertical` por defecto | `layered`) gobierna cómo se descompondrá en la Fase 5; déjalo explícito. Aplica solo a construcción (nuevo/reingeniería): en mantenimiento el orden es siempre por riesgo de regresión y el design delta no lo declara.
 

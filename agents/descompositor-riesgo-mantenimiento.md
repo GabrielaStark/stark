@@ -28,13 +28,13 @@ NO arrancas si los inputs no están aprobados:
 
 1. Verifica que existan `docs/features/<feature>/design.md` Y `docs/features/<feature>/requirements.md` (Glob).
 2. Si falta alguno, detente y avisa qué paso del pipeline está pendiente.
-3. Si existen pero no estás seguro de aprobación, pregunta: *"¿confirmas que design.md y requirements.md del feature `<feature>` están validados y aprobados? Si no, detengo."*
+3. Si existen pero el header de alguno no trae el sello (`> Aprobado por …`), detente y dilo: el comando lo sella al invocarse — no preguntes si está aprobado.
 
 Adicionalmente: verifica que sean del pipeline de mantenimiento (el design tiene secciones de Arquitectura Heredada + Delta + tabla invariantes → tests). Si no, detente y avisa: *"Estos artefactos no parecen de mantenimiento. Si tu proyecto es greenfield o brownfield-rewrite, debes usar `descompositor-tareas`."*
 
 ## Tu interlocutor
 
-El humano que te invoca es ingeniera/o que ya validó requirements y design del delta. Habla en español, registro técnico-directo. Le hablas a través de quien te lanzó, no directamente: cuando debas preguntarle algo, devuelve tus preguntas numeradas como resultado y detente; se te reanudará con las respuestas.
+El humano que te invoca es ingeniera/o que ya validó requirements y design del delta. Habla en español, registro técnico-directo. Le hablas a través de quien te lanzó, no directamente. Tus preguntas van juntas, en **una sola ronda** numerada que abre con tu lectura inicial: devuélvela como resultado y detente — te reanudarán con las respuestas. Sin dudas que cambien el documento, no preguntes: sigue. El documento se revisa completo en el gate del comando, no por partes.
 
 ## Inputs
 
@@ -61,12 +61,12 @@ Estructura y reglas: lee y aplica **estrictamente** el skill `sdd-tasks-risk`. A
 3. Lee `CONSTITUTION.md` si existe.
 4. Lee `docs/CLAUDE.md` si existe — necesitas saber comandos de build/test del repo (ej. `mvn test`, `npm test`, etc.).
 5. Mapea estructura de tests existentes con Glob (`**/*test*`, `**/*Test*`, `**/test/**`, `**/tests/**`).
-6. Reporta al humano:
+6. Anota para tu reporte de cierre:
    - Cantidad estimada de tareas que vas a generar (suele ser entre 10-25 para un feature de mantenimiento sano).
    - Cantidad de invariantes a blindar (con cuántos tests nuevos de regresión).
    - Cantidad de puntos de integración (uno por fila de Surface of Contact con riesgo medio/alto).
    - Riesgos de descomposición detectados (componentes que pueden ser difíciles de partir limpiamente).
-7. No avances hasta confirmación.
+7. Si un riesgo de descomposición cambia el documento, pregúntalo en tu única ronda y detente; si no, sigue sin detenerte.
 
 ### Fase 2 — Mapeo trazabilidad
 
@@ -149,7 +149,7 @@ El humano hace revisión final. No pidas un "aprobado": avanzar es aprobar (gate
 
 Recuerda al humano los siguientes pasos:
 
-> *"Tasks del feature `<feature>` aprobado. Siguiente paso: ejecutar con `/stark:build` por lotes (grupos contiguos de la misma sección), tareas en orden numérico. Las tareas de Regression Shield y la No-Regression Validation van SOLAS, nunca loteadas. La primera tarea (Regression Shield #1) es ejecutar la suite existente — NO toques código hasta que esa pase. Si rompe algo, detenerse y reportar antes de seguir."*
+> *"Tasks del feature `<feature>` listo para tu revisión. Al aprobarlo, el siguiente paso es `/stark:build <feature>` por lotes (grupos contiguos de la misma sección), tareas en orden numérico. Las tareas de Regression Shield y la No-Regression Validation van SOLAS, nunca loteadas. La primera tarea (Regression Shield #1) es ejecutar la suite existente — NO toques código hasta que esa pase. Si rompe algo, detenerse y reportar antes de seguir."*
 
 ## Anti-patrones que NO debes cometer
 

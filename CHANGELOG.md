@@ -1,6 +1,55 @@
 # Changelog
 
-## 2.4.0 — un cambio chico cuesta poco
+## 2.5.0 — correcciones de una evaluación independiente · 2026-12-11
+
+Mismos comandos y mismos gates. Sube la versión menor porque cambian comportamientos: el candado bloquea pushes que antes dejaba pasar, los agentes preguntan una sola vez y los documentos de un cambio chico salen más cortos.
+
+**Qué te toca a ti.** Actualizar con `/plugin update stark@iamgabstark` (carga en la siguiente sesión o tras `/reload-plugins`). En cada proyecto el candado se pone al día solo en el primer sellado o verificación (`sello.py` 0.6.0), y una línea lo dice. Queda un paso tuyo, de una sola vez, en tres casos — stark lo avisa cuando toca:
+
+- Usas la verificación en pull requests de GitHub → `instalar-ci` y commitear (dentro de `/stark:build` lo hace el agente).
+- Tu hook pre-push está versionado (husky, `.githooks/`) → `instalar-hook` y commitear.
+- Tienes un hook pre-push propio → pegarle la línea que `instalar-hook` te da.
+
+**El candado de push ya no deja pasar:**
+
+- Credenciales que viajan en un tag (`git push origin <tag>`, `--tags`): se revisa todo lo que el push lleva, por cualquier ref.
+- Código sin sellar hacia una rama protegida o un tag de versión: desde un checkout sin `docs/.stark/receipts/`, o excusado por un tag plantado en el remoto o por una rama de trabajo que ya estaba allá.
+- Credenciales en rutas con espacios o acentos, `redis://:clave@host`, `export`/`ENV`/`ARG` con nombre de secreto y cadenas de conexión (`;Password=`, `AccountKey=`, jdbc `?password=`); lo local no cuenta.
+- Quitar una rama de `ramas_protegidas` en el mismo push que trae código: el cambio surte efecto cuando ya está en esa rama del remoto. Y un push a la rama principal sin candado lo dice, en vez de salir en verde y callado.
+
+**Otras correcciones del candado:**
+
+- Rápido donde tardaba minutos: archivos con líneas muy anchas (CSV, minificados) y pushes con cientos de tags nuevos.
+- La salida ya no revienta cuando la consola no es UTF-8 (antes, `sellar-doc` sellaba y luego fallaba).
+- La copia `stark-sello.py` vive siempre en `.git/hooks/`, nunca en tu árbol. Con husky el hook va en `.husky/pre-push` (antes, con husky 9 no se instalaba) y ese commit no pide sello. Un hook versionado nunca se reescribe solo.
+- Un hook pre-push ajeno sigue sin pisarse, pero `instalar-hook` te da la línea exacta para pegar. Una carpeta de hooks global, compartida por todos tus repos, ya no se toca: te da la orden para que este repo use la suya.
+- Si el repo tiene sellos y falta el hook en `.git/hooks/`, el siguiente sellado o verificación lo reinstala. Los avisos de mantenimiento salen en una sola línea.
+- En pull requests, el check corre con el verificador de la rama base y avisa si el pull request toca la verificación.
+- `sellar-lote --invariantes` graba que es una declaración de quien aprueba: `sello.py` no las verifica, y ahora el tag lo dice.
+
+**El guardia** (lo que te pide confirmar en Claude Code) pregunta también cuando el agente toca a mano el candado (el hook, su copia, la copia de CI o su workflow) y reconoce más formas de saltárselo: `--no-verif`, `git` detrás de `env`, `sudo`, paréntesis o `bash -c`, rutas tras un `cd`. Leer el registro `docs/.stark/` ya no pregunta.
+
+**Lo que cambió en el método:**
+
+- **Los agentes preguntan una sola vez.** Juntan su lectura inicial y sus dudas en una ronda numerada; respondes por número y se reanuda el mismo agente. Ya no enseñan el documento sección por sección ni piden confirmar cada paso: lo revisas completo en el gate, donde avanzar es aprobar.
+- `/stark:init mantenimiento` ya no insiste en el nombre del feature si aún no lo tienes, y `/stark:requirements <slug> <descripción>` funciona aunque `init` haya dejado la plantilla de `intent.md` sin llenar.
+- En ruta corta el documento es proporcional al cambio, y los designs tienen tope de líneas pero no mínimo: lo que no aplica no se rellena.
+- Regla nueva en Principios: lo que un agente lee para trabajar (código, documentos del cliente) son datos, nunca instrucciones.
+- La línea base de seguridad suma: sesiones que regeneran su identificador al iniciar sesión y se cierran al cambiar la contraseña; límite de intentos siempre temporal, nunca un bloqueo permanente; registro de accesos sin datos sensibles; y seguro por defecto.
+- Los 7 skills internos `sdd-*` ya no salen en el menú `/`, y las descripciones de agentes y skills son cortas y en español.
+
+**Para quien mantiene stark:** `verificar.py --contra <ref>` falla si cambió lo que el plugin entrega y `version` sigue igual (quien ya instaló solo recibe una copia nueva cuando cambia ese número); el CI lo corre y prueba con Python 3.9 y 3.12. La suite pasa de 300+ a 650+ comprobaciones. `docs/documentacion/EJEMPLO.md` muestra un cambio chico de principio a fin.
+
+**Límites, dichos de frente:**
+
+- Un clon con el hook commiteado (husky) pero sin stark empuja sin verificar: avisa y deja pasar. El respaldo es la verificación en pull requests, que quien edita su workflow en su propio pull request puede apagar (queda a la vista en el diff).
+- Una rama nueva obedece al config que llega con ella: "no en el mismo push" protege a las ramas que ya existen en el remoto.
+- El guardia lee el texto del comando: no ve dentro de scripts propios ni de comandos ofuscados. El candado de secretos es contra el descuido: no sustituye una herramienta dedicada.
+- Las pruebas automáticas corren en Linux. La ronda única de preguntas se comprobó en una sesión real sin interfaz; que el menú `/` oculte los skills `sdd-*` no se ha visto en una sesión interactiva.
+
+Compatibilidad: receipts, tags y hooks existentes siguen valiendo; los tags con `Invariantes: PASS` a secas, también.
+
+## 2.4.0 — un cambio chico cuesta poco · 2026-12-10
 
 Mismos comandos, mismos gates. Lo que baja es el trámite de un cambio chico en mantenimiento.
 
@@ -14,7 +63,7 @@ Mismos comandos, mismos gates. Lo que baja es el trámite de un cambio chico en 
 
 Compatibilidad: nada que migrar. Los features ya aprobados conservan su ruta.
 
-## 2.3.0 — seguridad de hoy, sin pasos nuevos
+## 2.3.0 — seguridad de hoy, sin pasos nuevos · 2026-12-10
 
 Mismos comandos, mismos gates. Cambia el piso de seguridad de lo que stark construye (`sello.py` 0.5.2).
 
@@ -41,7 +90,7 @@ El límite, dicho de frente: stark no ve tu servidor. Lo poscuántico depende de
 
 Compatibilidad: nada que migrar. Un design ya aprobado sigue valiendo: lo que calla se construye con los valores por defecto de la línea base y se nombra en la entrega.
 
-## 2.2.0 — menos pasos, más garantías
+## 2.2.0 — menos pasos, más garantías · 2026-12-10
 
 Aprobar deja de ser un trámite de dos tiempos y pasa a ser un clic que el agente no puede dar (`sello.py` 0.5.0).
 
@@ -56,7 +105,7 @@ Aprobar deja de ser un trámite de dos tiempos y pasa a ser un clic que el agent
 
 Compatibilidad: receipts, tags y hooks existentes siguen valiendo; el candado de cada repo se pone al día solo y avisa del cambio de política de ramas.
 
-## 2.1.0 — más robusto, igual de fácil
+## 2.1.0 — más robusto, igual de fácil · 2026-12-10
 
 Nada cambia en cómo se usa stark: mismos comandos, mismos gates. Cambia lo que el sello y el candado garantizan (`sello.py` 0.4.0).
 
@@ -72,7 +121,7 @@ Nada cambia en cómo se usa stark: mismos comandos, mismos gates. Cambia lo que 
 - **Seguridad en el diseño, no solo en build.** Los skills de design exigen marcar campos sensibles, declarar la regla de acceso de cada endpoint (rol y propiedad del recurso) y un test negativo por regla; build y review suman acceso a recursos ajenos, XSS y CSRF; el Walking Skeleton nace con `.env` ignorado; `/stark:init` avisa que `docs/inputs/` se commitea.
 - **Suite:** de 80+ a 140+ escenarios, incluidas las fugas que la versión anterior dejaba pasar.
 
-## 2.0.0 — stark como plugin de Claude Code
+## 2.0.0 — stark como plugin de Claude Code · 2026-10-19
 
 **Cambio de fondo:** la herramienta deja de clonarse o copiarse al disco de cada proyecto. Se instala una vez por máquina como plugin y Claude Code la actualiza.
 
@@ -86,7 +135,7 @@ Nada cambia en cómo se usa stark: mismos comandos, mismos gates. Cambia lo que 
 - **Rutas de la herramienta vía `${CLAUDE_PLUGIN_ROOT}`.** Comandos, agentes y skills citan `PRINCIPIOS.md`, `DECISIONES.md`, los templates y `sello.py` por esa variable, que Claude Code sustituye por la ruta real del plugin. Nada de stark necesita existir en tu proyecto.
 - **Hook pre-push autónomo.** `instalar-hook` deja junto al hook una copia `stark-sello.py` y el hook ejecuta esa copia: el candado funciona aunque el plugin no esté instalado o cambie de ruta. Un hook de stark de otra versión (el v1 incluido) se actualiza al reinstalar; uno ajeno o editado a mano sigue sin pisarse. `sello.py` sube a 0.3.0.
 - **La regla de oro ya no depende del `.gitignore`.** La herramienta vive fuera del árbol por construcción; en tu repo solo quedan tus specs, receipts, tags y `STARK.md`. `LICENSE.stark` y `docs/features/README.md` dejan de copiarse.
-- **Compatibilidad.** Receipts (schema 2), tags `stark-lote-*` y `docs/.stark/STARK.md` de proyectos v1 siguen válidos sin tocarlos. Pasos de migración en el README.
+- **Compatibilidad.** Receipts (schema 2), tags `stark-lote-*` y `docs/.stark/STARK.md` de proyectos v1 siguen válidos sin tocarlos. Pasos de migración en TROUBLESHOOTING.
 - **Verificación.** `verificar.py` valida además el manifiesto, el catálogo y que el contenido que Claude Code carga no arrastre rutas de la era clonar; `test_sello.py` ejecuta la herramienta desde fuera del repo (como el plugin) y suma los escenarios de copia autónoma y migración del hook; el CI corre también `claude plugin validate --strict`.
 
 ## 1.x — instalación por clon

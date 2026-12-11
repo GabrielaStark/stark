@@ -8,7 +8,7 @@ El camino feliz, de principio a fin. Elige tu caso de uso **una vez** y sigue su
 
 ## Arranca
 
-Instala stark una vez por máquina como plugin de Claude Code (`/plugin marketplace add GabrielaStark/stark` y `/plugin install stark@iamgabstark`; detalle en el [README](../../README.md#quick-start)) y grábate **la regla de oro**: lo que stark te entrega es la herramienta — comandos, agentes, skills, `sello.py`, templates y este manual viven en la caché de plugins, fuera de tu repo; lo que TÚ escribes es el producto — tu código y tus specs de `docs/`, esos sí se commitean. Tu repo nunca carga la herramienta, y actualizar stark es `/plugin update stark@iamgabstark`.
+Instala stark una vez por máquina como plugin de Claude Code (`/plugin marketplace add GabrielaStark/stark` y `/plugin install stark@iamgabstark`; carga en la siguiente sesión o tras `/reload-plugins`; detalle en el [README](../../README.md#quick-start)) y grábate **la regla de oro**: lo que stark te entrega es la herramienta — comandos, agentes, skills, `sello.py`, templates y este manual viven en la caché de plugins, fuera de tu repo; lo que TÚ escribes es el producto — tu código y tus specs de `docs/`, esos sí se commitean. Tu repo nunca carga la herramienta, y actualizar stark es `/plugin update stark@iamgabstark`.
 
 Un solo riel: los comandos `/stark:*`. No hay prompt que copiar ni nada que memorizar.
 
@@ -59,11 +59,11 @@ Secuencia: `init (+sustrato)` → `requirements` → `[prototype]` → `design` 
 
 Agregar un feature a producción sin romper lo que funciona. Trabajas sobre el repo del sistema, no un repo nuevo.
 
-1. `/stark:init` — genera el **sustrato** y crea `docs/features/<slug>/intent.md` (descríbelo en lenguaje de negocio). Al validar el sustrato, responde las preguntas abiertas de su sección de Descubrimiento — cada respuesta con nombre promueve reglas a `confirmada`.
-2. `/stark:requirements <slug>` — intent + código → `docs/features/<slug>/requirements.md`: el **delta**, con Surface of Contact, Invariantes Preservadas (con su estado de procedencia) y la propuesta de **ruta** (corta o completa, por superficie tocada). ✋
+1. `/stark:init mantenimiento` — genera el **sustrato** y te pregunta el nombre corto (slug) del feature. Si se lo das, crea `docs/features/<slug>/intent.md` para que lo describas en lenguaje de negocio; si aún no lo tienes, no hace falta. Al validar el sustrato, responde las preguntas abiertas de su sección de Descubrimiento — cada respuesta con nombre promueve reglas a `confirmada`.
+2. `/stark:requirements <slug>` (o `/stark:requirements <slug> <descripción>`, sin llenar el `intent.md`) — intent + código → `docs/features/<slug>/requirements.md`: el **delta**, con Surface of Contact (qué partes del sistema toca), Invariantes Preservadas (lo que debe seguir igual) (con su estado de procedencia) y la propuesta de **ruta** (corta o completa, por superficie tocada). ✋
 3. `[ ]` `/stark:prototype <slug>` — si el feature trae UI nueva. ✋ cliente.
 4. `/stark:design <slug>` — delta sobre la arquitectura **heredada e inmutable** → `docs/features/<slug>/design.md`. ✋
-5. `/stark:tasks <slug>` — **orden por riesgo**: Regression Shield primero, No-Regression Validation al final. ✋
+5. `/stark:tasks <slug>` — **orden por riesgo**: Regression Shield primero (pruebas que fijan lo que hoy funciona, antes de tocarlo), No-Regression Validation al final (comprueba que nada de eso cambió). ✋
 6. `/stark:build <slug>` — un lote por sesión; las tareas de blindaje y la validación final van **solas**. ✋ por lote.
 
 > **Cambio chico**: el sustrato se genera una vez por proyecto. Para los cambios siguientes sáltate el paso 1 — `/stark:requirements <slug> <descripción en una frase>` crea el `intent.md` con tus palabras.
@@ -107,7 +107,14 @@ Las fases 1–6 son la columna vertebral; `/stark:review` y `/stark:audit` son t
 - En **prototipo**: aprueba el **cliente**, no tú.
 - En **build**: revisas **cada lote** — corres los tests, verificas el criterio de hecho, y **solo tú** marcas `[x]`. El agente nunca se auto-aprueba.
 - El gate de build valida **software funcionando** (el sistema corre y el Slice es demostrable de punta a punta), no solo código que compila.
-- **Toda aprobación de documentos y lotes deja sello** (RDD): al aprobar, el gate corre `sello.py` — estampa `> Aprobado por [nombre] — fecha` en el documento (tu nombre sale de tu identidad de git) y genera un receipt con el hash sha256 del contenido aprobado; si el documento cambia después, la fase siguiente se bloquea (marcar checkboxes `[x]` NO cuenta como cambio; re-sellar exige `--re-sellar`, nunca es silencioso; y los sellos van encadenados — si re-apruebas requirements, design y tasks te piden revisión antes de seguir). En build, el lote validado se sella con un tag de git sobre el commit exacto y **el tag viaja en el mismo push que el código** (solo, con `git push`; y si el proyecto tiene suite, el sello la ejecuta antes de sellar); el hook pre-push revisa commit por commit y bloquea el código sin sellar que llega a tu rama principal — las demás ramas son de trabajo: ahí puedes empujar el lote en curso sin sello, para respaldarlo —; los pushes de solo documentación pasan, y el candado se activa con el primer sello. El mismo hook trae un **candado de secretos** que corre siempre, con o sin sellos y docs incluidos: una credencial con pinta real bloquea el push; el aviso nunca muestra el valor, y un falso positivo lo eximes tú marcando la línea con `stark:no-secreto` o con su huella. La aprobación del **prototipo** es distinta por diseño: la da el cliente y queda en el validation-log. Sin sello no hay aprobación: es el recibo que tu repo demuestra sin el chat. (RDD es **experimental**: candado contra el descuido y la deriva — `--no-verify` lo salta y el hook es por clon; límites completos en el README.)
+- **Toda aprobación de documentos y lotes deja sello** (RDD). Sin sello no hay aprobación: es el recibo que tu repo demuestra sin el chat.
+  - **Documentos.** Al aprobar, el gate corre `sello.py`: estampa `> Aprobado por [nombre] — fecha` (tu nombre sale de tu identidad de git) y genera un receipt con el hash sha256 del contenido aprobado. Si el documento cambia después, la fase siguiente se bloquea. Marcar checkboxes `[x]` NO cuenta como cambio; re-sellar exige `--re-sellar`, nunca es silencioso.
+  - **Cadena.** Los sellos van encadenados: si re-apruebas requirements, design y tasks te piden revisión antes de seguir.
+  - **Lotes.** En build, el lote validado se sella con un tag de git sobre el commit exacto, y **el tag viaja en el mismo push que el código** (solo, con `git push`). Si el proyecto tiene suite, el sello la ejecuta antes de sellar.
+  - **El candado.** El hook pre-push revisa commit por commit y bloquea el código sin sellar que llega a tu rama principal. Las demás ramas son de trabajo: ahí puedes empujar el lote en curso sin sello, para respaldarlo. Los pushes de solo documentación pasan, y el candado se activa con el primer sello.
+  - **Secretos.** El mismo hook trae un **candado de secretos** que corre siempre, con o sin sellos y docs incluidos: una credencial con pinta real bloquea el push. El aviso nunca muestra el valor; un falso positivo lo eximes tú marcando la línea con `stark:no-secreto` o con su huella.
+  - **Prototipo.** Su aprobación es distinta por diseño: la da el cliente y queda en el validation-log.
+  - **Límites.** RDD es **experimental**: candado contra el descuido y la deriva — `--no-verify` lo salta y el hook es por clon; límites completos en el README.
 
 Los checklists de validación de cada fase (qué revisar antes de aprobar) están completos en la referencia: [requirements](REFERENCIA.md#2-fase-2-requirements-levantamiento) · [prototipo](REFERENCIA.md#3-fase-3-prototipo-visual-opcional) · [design](REFERENCIA.md#4-fase-4-design-diseño-técnico) · [tasks](REFERENCIA.md#5-fase-5-tasks-descomposición) · [build](REFERENCIA.md#6-fase-6-build--ejecución-del-código).
 

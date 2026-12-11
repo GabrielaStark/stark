@@ -26,12 +26,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -r requirements-dev.txt
       # Disciplina de versión: quien ya instaló el plugin solo recibe una copia nueva cuando cambia
-      # "version" en plugin.json. En un pull request se compara contra su base; en un push, contra el
-      # commit anterior de la rama. Sin commit base (rama nueva: sha en ceros; historial reescrito:
-      # el sha ya no está en el clon) solo corren las comprobaciones de siempre.
+      # "version" en plugin.json. Se compara contra lo ya publicado: en un pull request, su base; en un
+      # push a la rama principal, su commit anterior; en un push a otra rama, la rama principal (así el
+      # aviso llega antes de mezclar). Sin commit base en el clon solo corren las comprobaciones de siempre.
       - name: verificar.py (con disciplina de versión si hay commit base)
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == github.event.repository.default_branch && github.event.before) || format('origin/{0}', github.event.repository.default_branch) }}
         run: |
           if [ -n "$(printf %s "$BASE" | tr -d 0)" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             python3 scripts/verificar.py --contra "$BASE"

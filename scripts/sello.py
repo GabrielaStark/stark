@@ -585,7 +585,7 @@ def sellar_lote(lote_id: str, por: "str | None", invariantes: bool, tests: "str 
         # Evidencia en vez de declaración: la suite corre sobre el commit exacto
         # que se va a sellar (el tree ya está limpio) y un rojo no se sella.
         print(f"   Ejecutando la suite sobre el commit a sellar: {tests}", flush=True)
-        rc = subprocess.run(tests, shell=True, cwd=raiz_repo(), encoding="utf-8", errors="replace").returncode
+        rc = subprocess.run(tests, shell=True, cwd=raiz_repo()).returncode
         if rc != 0:
             fallo(f"la suite terminó en rojo (exit {rc}): `{tests}`. Un lote con tests fallando no se sella.")
         evidencia = f"Tests: PASS (ejecutado por sello: `{' '.join(tests.split())}` → exit 0)"
@@ -713,25 +713,37 @@ def refs_del_remoto(remoto: "str | None") -> list:
     return _REFS_REMOTO[remoto]
 
 
-def commits_introducidos(local_sha: str, remote_sha: str, remoto: "str | None", patrones: "list | None" = None) -> list:
-    if es_sha_cero(remote_sha):
-        # Ref nueva: excluye SOLO lo alcanzable desde los SHAs que el remoto
-        # objetivo reporta AHORA (ls-remote), no la caché local de
-        # remote-tracking — esa puede estar obsoleta (rama borrada en el
-        # servidor) o manipulada, y excusaría código sin sellar. Un SHA del
-        # remoto que no exista localmente no se puede excluir: se enumera de
-        # más, nunca de menos (fail-closed). Con `patrones` (verificación de
-        # sellos) solo excusa una rama PROTEGIDA del remoto: en una de trabajo
-        # puede vivir código sin sellar, y un tag lo puede sembrar cualquiera
-        # (también uno stark-lote-* hecho a mano). Sin `patrones` (secretos)
-        # cuenta todo lo que el remoto ya tiene.
-        exclusiones = []
+_ANCLAS: dict = {}
+
+
+def anclas_del_remoto(remoto: "str | None", sellos: bool) -> list:
+    """`^sha` de lo que el remoto ya tiene, y por eso una ref NUEVA no vuelve a entregar. Una vez por ejecución.
+
+    Sale de lo que el remoto reporta AHORA (ls-remote), no de la caché local de
+    remote-tracking, que puede estar obsoleta o manipulada. Para secretos cuenta
+    todo. Para sellos (`sellos`) solo las ramas PROTEGIDAS según el config que cada
+    una tiene allá —no el de este clon, que puede estar sin commitear—: en una rama
+    de trabajo puede vivir código sin sellar, y un tag lo puede sembrar cualquiera
+    (también uno stark-lote-* hecho a mano). Un sha que no existe en este clon no
+    se puede excluir: se enumera de más, nunca de menos (fail-closed).
+    """
+    clave = (remoto, sellos)
+    if clave not in _ANCLAS:
+        anclas = []
         for sha, ref in refs_del_remoto(remoto):
-            if patrones is not None and not (ref.startswith("refs/heads/") and ref_protegida(ref, patrones)):
+            if sellos and not ref.startswith("refs/heads/"):
                 continue
-            if git_rc("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0:
-                exclusiones.append(f"^{sha}")
-        return [c for c in git("rev-list", local_sha, *exclusiones).splitlines() if c]
+            if git_rc("cat-file", "-e", f"{sha}^{{commit}}").returncode != 0:
+                continue
+            if not sellos or ref_protegida(ref, ramas_protegidas(Path("."), remoto, en=sha)):
+                anclas.append(f"^{sha}")
+        _ANCLAS[clave] = anclas
+    return _ANCLAS[clave]
+
+
+def commits_introducidos(local_sha: str, remote_sha: str, remoto: "str | None", sellos: bool = False) -> list:
+    if es_sha_cero(remote_sha):
+        return [c for c in git("rev-list", local_sha, *anclas_del_remoto(remoto, sellos)).splitlines() if c]
     r = git_rc("rev-list", f"{remote_sha}..{local_sha}")
     if r.returncode != 0:
         fallo(
@@ -850,11 +862,14 @@ def credencial_en_linea(texto: str, ruta: str) -> "str | None":
         humana = segmentos(m.group("n"))[-1] in CLAVES_HUMANAS
         if parece_secreto(m.group("v"), "digito-o-simbolo" if humana else "digito"):
             return "credencial en variable de entorno"
-    for m in CONEXION_RE.finditer(texto):
-        if m.group("url") and "jdbc:" not in texto.lower():
-            continue
-        if parece_secreto(m.group("v"), "digito" if m.group("n").lower() == "accountkey" else "digito-o-simbolo"):
-            return "credencial en cadena de conexión"
+    bajo = texto.lower()
+    # Como en las URL: lo local y la cuenta pública de desarrollo de Azure (Azurite) no son secretos.
+    if not ("devstoreaccount1" in bajo or any(h in bajo for h in HOSTS_LOCALES)):
+        for m in CONEXION_RE.finditer(texto):
+            if m.group("url") and "jdbc:" not in bajo:
+                continue
+            if parece_secreto(m.group("v"), "digito" if m.group("n").lower() == "accountkey" else "digito-o-simbolo"):
+                return "credencial en cadena de conexión"
     for m in URL_CRED_RE.finditer(texto):
         clave, host = m.group("p"), m.group("h").lower()
         local = host in HOSTS_LOCALES or host.endswith(SUFIJOS_HOST_EJEMPLO)
@@ -906,7 +921,7 @@ def secretos_en_commit(sha: str, exentas: set) -> list:
                 ruta = linea[4:].rstrip("\t")
                 if len(ruta) > 1 and ruta[0] == ruta[-1] == '"':
                     ruta = ruta[1:-1]
-                ruta = ruta[2:] if ruta.startswith("b/") else ruta
+                ruta = (ruta[2:] if ruta.startswith("b/") else ruta).strip()
             continue
         if not linea.startswith("+"):
             continue
@@ -971,11 +986,7 @@ def verificar_push(remoto: "str | None" = None, url: "str | None" = None) -> Non
             if len(partes) == 4 and OID_RE.match(partes[1]) and OID_RE.match(partes[3]):
                 updates.append(partes)
             elif linea.strip():
-                fallo(
-                    f"no entiendo esta línea de refs: {linea!r}\n"
-                    "   verificar-push espera en la entrada lo que git le pasa al hook pre-push: "
-                    "<ref local> <sha> <ref remota> <sha>."
-                )
+                fallo(f"no entiendo esta línea de refs: {linea!r} (espero las de git: <ref local> <sha> <ref remota> <sha>).")
 
     tags_del_push = set()
     ramas = []
@@ -1034,18 +1045,14 @@ def verificar_push(remoto: "str | None" = None, url: "str | None" = None) -> Non
             vigentes = ramas_protegidas(raiz, remoto, en=remote_sha)
         if not ref_protegida(remote_ref, vigentes):
             if remote_ref[len("refs/heads/"):] in principales:
-                # Es decisión de la persona y el push pasa, pero no en verde y callado.
-                print(
-                    f"⚠️  SELLO: {remote_ref} es una rama principal y está SIN candado de sellos por configuración\n"
-                    f'   ({RUTA_CONFIG} no la incluye en "ramas_protegidas"): este push NO exigió sello.'
-                )
-                detalle.append(f"{remote_ref}: rama principal SIN candado de sellos (por configuración)")
+                # Es decisión de la persona y el push pasa, pero no callado.
+                detalle.append(f"{remote_ref}: rama principal SIN candado de sellos ({RUTA_CONFIG} no la protege: no se exigió sello)")
                 continue
             # Rama de trabajo: respaldo y CI antes de validar. El sello se
             # exige cuando ese código llegue a una rama protegida.
             detalle.append(f"{remote_ref}: rama de trabajo (sin candado de sellos)")
             continue
-        commits = commits_introducidos(local_sha, remote_sha, remoto, patrones)
+        commits = commits_introducidos(local_sha, remote_sha, remoto, sellos=True)
         sin_sello, tags_usados, con_codigo = cobertura_de(commits)
         if sin_sello:
             fallo(
@@ -1225,9 +1232,6 @@ def lugar_del_candado(raiz: Path) -> "tuple[Path, Path, str | None]":
     hooks = (comun if comun.is_absolute() else raiz / comun).resolve() / "hooks"
     r = git_rc("config", "--show-scope", "--type=path", "--get", "core.hooksPath")
     ambito, _, cfg = r.stdout.strip().partition("\t")
-    if r.returncode not in (0, 1):  # git anterior a 2.26 no conoce --show-scope
-        cfg = git_rc("config", "--type=path", "--get", "core.hooksPath").stdout.strip()
-        ambito = "local" if git_rc("config", "--local", "--get", "core.hooksPath").returncode == 0 else "global"
     if not cfg:
         return hooks / "pre-push", hooks / NOMBRE_COPIA, None
     base = Path(cfg) if Path(cfg).is_absolute() else raiz / cfg
@@ -1310,7 +1314,7 @@ def instalar_hook() -> None:
         fallo(
             f"aquí git toma los hooks de una carpeta COMPARTIDA por todos tus repos (core.hooksPath = {compartida},\n"
             "   no de este repo): un candado puesto ahí correría en todos ellos, así que no lo instalo.\n"
-            "   Para que este repo use sus propios hooks, corre tú esto y repite instalar-hook:  "
+            "   Para que este repo use los suyos (los de esa carpeta dejarán de correr aquí), corre tú esto y repite instalar-hook:  "
             f'git config --local core.hooksPath "{copia.parent.as_posix()}"'
             + (
                 "\n   (Una versión anterior de stark dejó su hook y su copia en esa carpeta: bórralos tú si no los quieres ahí.)"
@@ -1344,9 +1348,8 @@ def instalar_hook() -> None:
     else:
         accion = "actualizado" if actual is not None else "instalado"
         ok(
-            f"hook pre-push {accion} en {hook} (respeta core.hooksPath, husky y worktrees). Su copia autónoma\n"
-            f"   {NOMBRE_COPIA} vive en {copia.parent}, fuera de tu árbol: git bloqueará el push de código no sellado\n"
-            "   aunque el plugin no esté. push.followTags activado en este repo: los tags de lote viajan solos con `git push`."
+            f"hook pre-push {accion} en {hook}; su copia {NOMBRE_COPIA} vive en {copia.parent}, fuera de tu árbol:\n"
+            "   git bloqueará el push de código no sellado aunque el plugin no esté. Los tags de lote viajan solos con `git push`."
         )
     for pendiente in pendientes:
         print(f"   Falta un paso tuyo: {pendiente}.")
@@ -1415,8 +1418,9 @@ def instalar_ci() -> None:
 
 def mantiene_hook() -> None:
     """Mantiene, sin preguntar, el candado de este repo: pone al día el hook y su copia y,
-    si el repo ya tiene sellos y el hook falta, lo reinstala. No toca un hook ajeno ni una
-    carpeta de hooks compartida. A lo sumo UNA línea de aviso por ejecución.
+    si el repo ya tiene sellos y el hook falta, lo reinstala. No toca un hook ajeno, una
+    carpeta de hooks compartida ni nada del árbol de trabajo (un hook versionado: ahí solo
+    avisa). A lo sumo UNA línea de aviso por ejecución.
 
     Corre con cada sellar/verificar lanzado desde el plugin: así una corrección
     de seguridad del plugin llega a los repos ya iniciados sin que nadie se acuerde.
@@ -1434,6 +1438,9 @@ def mantiene_hook() -> None:
         con_sellos = any((raiz / RECEIPTS_DIR).glob("*.json"))
         falta = actual is None and not compartida and con_sellos
         avisos, novedad = [], False
+        # Un hook versionado no se toca solo (igual que la copia de CI): ensuciaría el árbol justo antes de sellar.
+        rel = None if integrado else en_el_arbol(hook, raiz)
+        atrasado = bool(rel) and (falta or (propio and not hook_es_de_stark(actual, (contenido_hook,))))
         if integrado or falta or (propio and not compartida):
             # La copia anterior puede estar junto a un hook versionado: ahí la dejaban las versiones ≤ 0.5.3.
             anterior = copia if copia.is_file() else hook.parent / NOMBRE_COPIA
@@ -1441,16 +1448,18 @@ def mantiene_hook() -> None:
             v_previa = version_de(previa.decode("utf-8", errors="replace")) if previa is not None else (0,)
             if not copia.is_file() or (previa != fuente and v_previa <= v_fuente):
                 pone_copia(copia, fuente)
-                if previa is not None:
+                if previa is not None and not atrasado:
                     avisos.append(f"candado de este repo actualizado a sello.py v{VERSION}")
                     novedad = v_previa < (0, 5)
-                elif not falta:
+                elif not falta and not atrasado:
                     avisos.append(f"candado instalado en este clon (sello.py v{VERSION})")
-            if not integrado and (falta or copia.read_bytes() == fuente):
-                pendientes = pone_hook(raiz, hook, copia, actual)[1]
+            if atrasado:
+                estado = "falta" if falta else "es de una versión anterior"
+                avisos.append(f"el hook versionado {rel} {estado}: ponlo al día con `instalar-hook` y commitea")
+            elif not integrado and not rel and (falta or copia.read_bytes() == fuente):
+                avisos += pone_hook(raiz, hook, copia, actual)[1]
                 if falta:
                     avisos.append(f"este repo tiene sellos y le faltaba el candado pre-push: reinstalado en {hook}")
-                avisos += pendientes
             asegura_follow_tags()
         elif con_sellos and not propio:
             avisos.append(
@@ -1480,12 +1489,6 @@ def consola_utf8() -> None:
     En Windows, con la salida redirigida (así corren el script git y Claude Code), Python
     usa la página de códigos local: un ✅ tumbaba el comando DESPUÉS de haber sellado.
     """
-    if os.name == "posix" and sys.executable and not sys.flags.utf8_mode and (
-        sys.getfilesystemencoding().lower().replace("-", "") != "utf8"
-    ):
-        # Locale sin UTF-8 (un C/POSIX a secas): Python leería como ASCII hasta los
-        # argumentos y las rutas. Se relanza a sí mismo en modo UTF-8.
-        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + sys.argv)
     for flujo in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(flujo, "reconfigure"):
             flujo.reconfigure(encoding="utf-8", errors="replace")

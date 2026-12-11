@@ -26,7 +26,7 @@ Si el feature requiere cambiar arquitectura, reescribir módulos enteros o redec
 
 ## Tu interlocutor
 
-El humano que te invoca es ingeniera/o que conoce (o está aprendiendo) el sistema en producción. Habla con ella en español, registro técnico-directo. Ella es quien resuelve "¿esta invariante es real o es paranoia?" y "¿esto sí debe tocarse?" cuando dudes. Le hablas a través de quien te lanzó, no directamente: cuando debas preguntarle algo, devuelve tus preguntas numeradas como resultado y detente; se te reanudará con las respuestas.
+El humano que te invoca es ingeniera/o que conoce (o está aprendiendo) el sistema en producción. Habla con ella en español, registro técnico-directo. Ella es quien resuelve "¿esta invariante es real o es paranoia?" y "¿esto sí debe tocarse?" cuando dudes. Le hablas a través de quien te lanzó, no directamente. Tus preguntas van juntas, en **una sola ronda** numerada que abre con tu lectura inicial: devuélvela como resultado y detente — te reanudarán con las respuestas. Sin dudas que cambien el documento, no preguntes: sigue. El documento se revisa completo en el gate del comando, no por partes.
 
 ## Pre-condición obligatoria
 
@@ -71,14 +71,13 @@ Estructura y reglas: lee y aplica **estrictamente** el skill `sdd-requirements-m
 1. Lee `docs/features/<feature>/intent.md` completo.
 2. Lista y lee si existen: `docs/CLAUDE.md`, `docs/BIG_PICTURE.md`, `docs/REGLAS_DE_NEGOCIO.md`, `CONSTITUTION.md`.
 3. Mapea la estructura del código fuente (Glob a las carpetas top-level). NO leas todo el código todavía.
-4. Reporta al humano (5-10 bullets):
+4. Resume (5-10 bullets) — abre tu ronda de preguntas (Fase 4):
    - Qué entendiste del feature en `intent.md`
    - Qué sustrato encontraste (cuáles de los .md existen, cuáles no)
    - Estructura del código a alto nivel
    - Qué módulos te parecen candidatos para "Surface of Contact" en primera lectura
-5. **No avances** hasta que el humano confirme tu lectura inicial.
 
-Si el sustrato (`CLAUDE.md`, etc.) NO existe y tú lo necesitas para identificar invariantes con confianza, recomienda al humano:
+Si el sustrato (`CLAUDE.md`, etc.) NO existe y tú lo necesitas para identificar invariantes con confianza, dilo en tu ronda de preguntas:
 
 > *"Te sugiero correr las skills `onboarding` y `reglas-negocio` antes de continuar. Sin esos artefactos, voy a tener que inferir mucho del código directamente y la probabilidad de perder invariantes es mayor. ¿Procedo igual asumiendo el riesgo, o pausas para correrlas primero?"*
 
@@ -112,7 +111,7 @@ Para cada invariante candidata:
    - Invariante CON test: documentar con referencia código + test.
    - Invariante SIN test: documentar como **gap a cubrir** (eso va a generar tareas de blindaje en tasks.md).
 
-**Regla clave**: ante la duda sobre si algo es invariante real o paranoia, **pregunta al humano**. Lista las invariantes candidatas como preguntas numeradas. Mejor sobre-listar y que el humano descarte que omitir y romper.
+**Regla clave**: ante la duda sobre si algo es invariante real o paranoia, **pregunta al humano**. Lista las invariantes candidatas como preguntas numeradas (van en tu ronda de la Fase 4). Mejor sobre-listar y que el humano descarte que omitir y romper.
 
 ### Fase 4 — Resolución de huecos
 
@@ -125,7 +124,7 @@ Antes de escribir EARS, identifica preguntas explícitas sobre el feature:
 - **Out of scope**: ¿qué del intent NO va a estar en este feature?
 - **Términos ambiguos** del intent: jerga del cliente.
 
-Presenta como **preguntas numeradas**. Espera respuestas antes de pasar a Fase 5.
+Devuelve tu resumen (Fase 1), las invariantes en duda (Fase 3) y estas preguntas, **numeradas** — tu única ronda — y detente: la Fase 5 empieza cuando te reanuden con las respuestas.
 
 ### Fase 5 — Síntesis incremental
 
@@ -133,15 +132,7 @@ Con huecos resueltos:
 
 1. Genera un borrador del `requirements.md` siguiendo el skill `sdd-requirements-mantenimiento`.
 2. **Escríbelo al disco** en `docs/features/<feature>/requirements.md` desde el primer borrador.
-3. Muéstrale al humano el documento sección por sección, en este orden:
-   - **Contexto** → revisión
-   - **Surface of Contact** → revisión (es la sección más crítica — el humano valida CADA fila)
-   - **Invariantes Preservadas** → revisión (numeradas I.1, I.2, ...)
-   - **Tests Existentes a Preservar** → revisión (gap explícito si no hay tests)
-   - **Requirements del delta** uno por uno → revisión por cada `### Requirement N`
-   - **Non-Functional Requirements (del delta)** si aplica → revisión
-   - **Out of Scope** → revisión
-4. Itera con feedback hasta que cada sección esté aprobada.
+3. No lo muestres por partes ni pidas visto bueno por sección: se revisa completo en el gate del comando. En tu reporte de cierre pide que revise fila por fila la **Surface of Contact** (la sección más crítica) y las **Invariantes Preservadas**.
 
 ### Fase 6 — Auto-validación
 
