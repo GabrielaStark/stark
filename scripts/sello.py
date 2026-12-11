@@ -16,6 +16,18 @@ Los sellos visibles en Markdown son cortesía de lectura; la autoridad es esto:
   guarda el hash aprobado de cada padre (`derived_from`); si un padre se
   re-aprueba después, el hijo deja de verificar hasta que se revise y se
   re-selle. Sellar un hijo con el padre sin aprobar se rechaza.
+- Cobertura: un tasks.md no se sella si deja algo de su requirements.md sin
+  cubrir. Cada criterio (`N.M`) y cada no funcional numerado (`NFR n`) debe
+  citarse en el footer `_Requirements:` de una tarea y de una tarea de
+  pruebas (título con Tests, Blindar, Validar o Verificar); cada invariante
+  (`I.n`), en un `_Invariants:`. Lo que se deja fuera a propósito se declara
+  en el plan (`_Sin cubrir: 3.2_` y el motivo): lo aprueba quien aprueba el
+  plan, y el sello lo dice. `cobertura` lo comprueba sin sellar; sin
+  artefacto, sobre los planes tocados y pendientes de aprobar (así lo corre
+  el plugin cuando el agente de tareas termina). Sin la numeración del
+  método (ruta corta, formato propio) no aplica: nunca bloquea por no
+  entender. Comprueba lo que los footers DECLARAN, no que el test afirme
+  el criterio.
 - Firma de origen: el PRIMER sello del repo deja docs/.stark/STARK.md — una
   nota de atribución de una sola vez (qué herramienta elaboró el proyecto)
   para quien lo mantenga. Si el dueño del proyecto la elimina, no se regenera.
@@ -127,6 +139,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Sube cuando cambia el CANDADO (lo que verifican el hook pre-push y CI): el número viaja en el hook y en la
+# copia de CI, y al subir, los proyectos con hook versionado o copia de CI tienen que ponerlos al día.
+# Un cambio que no toca el candado (la cobertura del tasks.md, plugin 2.6) no lo sube: su copia se refresca callada.
 VERSION = "0.6.0"
 SCHEMA = 2
 CANONICALIZACION = "checkbox-v2"
@@ -452,6 +467,207 @@ def motivo_invalido(rel: str, raiz: Path, visitados: tuple = ()) -> "str | None"
     return None
 
 
+# Cobertura: lo que el método ya le pide al tasks.md (ningún criterio huérfano),
+# comprobado por máquina. Lee solo lo que los documentos numeran; si no es el
+# formato del método no opina (None): nunca bloquea por no entender.
+REQUISITO_RE = re.compile(r"Requirement\s+(\d+)\b", re.I)
+ZONAS = (("nfr", re.compile(r"Non-Functional Requirements\b", re.I)), ("inv", re.compile(r"Invariantes Preservadas\b", re.I)))
+TAREA_RE = re.compile(r"\s*[-*]\s+\[[^\]]?\]\s+\d+(?:\.\d+)*[a-z]?[.)]?\s+(.*)")
+# Una tarea que verifica, por los títulos que el método les da: `Tests …`, `Blindar …`, `Validar …`, `Verificar …`.
+TAREA_PRUEBA_RE = re.compile(r"\b(tests?|pruebas?|blindar|validar|verificar|e2e)\b", re.I)
+FOOTER = r"[_*]{{1,2}}{}:[_*]{{0,2}}\s*([^_*|\n]*)"  # `_Requirements: 1.1, 1.2_` (y con asteriscos)
+HASTA = r"\s*(?:[-–—]|\.{2,}|\ba\b|\bal\b|\bhasta\b)\s*"
+NFR = r"NFR[\s\-_.]?"
+
+
+def lineas_utiles(ruta: Path):
+    """Las líneas de un Markdown, sin bloques de código ni comentarios HTML: ahí van ejemplos, no contenido."""
+    texto = re.sub(r"<!--.*?-->", "", ruta.read_text(encoding="utf-8", errors="replace"), flags=re.S)
+    en_bloque = False
+    for linea in texto.splitlines():
+        if linea.lstrip().startswith(("```", "~~~")):
+            en_bloque = not en_bloque
+        elif not en_bloque:
+            yield linea
+
+
+def ids_del_requirements(ruta: Path) -> "tuple[list, list, list]":
+    """(criterios `N.M`, no funcionales `NFR n`, invariantes `I.n`) que el requirements numera.
+
+    Una numeración que no se entiende (repetida, desordenada) se deja fuera entera: mejor no opinar.
+    """
+    por_requisito, nfr, invariantes = {}, [], []
+    req = zona = None
+    nivel = 0
+    for linea in lineas_utiles(ruta):
+        h = re.match(r"(#{1,6})\s+(.*)", linea)
+        if h:
+            m = REQUISITO_RE.match(h.group(2))
+            if m:
+                req, zona = m.group(1), None
+            elif req and re.match(r"Acceptance Criteria\b", h.group(2), re.I):
+                zona, nivel = "criterios", len(h.group(1))
+            elif len(h.group(1)) <= 2:
+                req, zona = None, next((z for z, patron in ZONAS if patron.match(h.group(2))), None)
+            elif zona == "criterios" and len(h.group(1)) <= nivel:
+                zona = None
+            elif zona == "nfr" and re.match(rf"\**{NFR}(\d+)\b", h.group(2), re.I):
+                nfr.append(int(re.match(rf"\**{NFR}(\d+)", h.group(2), re.I).group(1)))
+        elif zona == "criterios":
+            m = re.match(rf" {{0,3}}(?:{req}\.)?(\d+)[.)]\s+\S", linea) or re.match(rf" {{0,3}}{req}\.(\d+)\s+\S", linea)
+            if m:
+                por_requisito.setdefault(req, []).append(int(m.group(1)))
+        elif zona == "nfr":
+            m = re.match(r" {0,3}(\d+)[.)]\s+\S", linea) or re.match(rf" {{0,3}}(?:[-*]\s+)?\**{NFR}(\d+)\b", linea, re.I)
+            if m:
+                nfr.append(int(m.group(1)))
+        elif zona == "inv":
+            m = re.match(r" {0,3}(?:\d+[.)]\s+|[-*]\s+|\|\s*)?\**I\.?(\d+)\b", linea)
+            if m and f"I.{m.group(1)}" not in invariantes:
+                invariantes.append(f"I.{m.group(1)}")
+
+    def en_orden(numeros: list) -> bool:
+        return all(a < b for a, b in zip(numeros, numeros[1:]))
+
+    criterios = [f"{r}.{n}" for r, numeros in por_requisito.items() if en_orden(numeros) for n in numeros]
+    return criterios, [f"NFR {n}" for n in nfr] if en_orden(nfr) else [], invariantes
+
+
+def tareas_del_plan(ruta: Path) -> "tuple[list, str]":
+    """([título, `_Requirements:` | None, `_Invariants:` | None] por tarea, lo declarado en `_Sin cubrir:`)."""
+    tareas, fuera = [], []
+    for linea in lineas_utiles(ruta):
+        fuera += re.findall(FOOTER.format("Sin cubrir"), linea)
+        m = TAREA_RE.match(linea)
+        if m:
+            tareas.append([m.group(1), None, None])
+        elif tareas:
+            for i, clave in ((1, "Requirements"), (2, "Invariants")):
+                footer = re.search(FOOTER.format(clave), linea)
+                if footer and tareas[-1][i] is None:
+                    tareas[-1][i] = footer.group(1)
+    return tareas, ",".join(fuera)
+
+
+def citas(lista: "str | None", todas: bool = False, estricto: bool = False) -> set:
+    """Los ids que cita un footer: `1.2`, `NFR 2`, `I.4`; un rango (`1.2-1.4`, `I.1 a I.5`, `I.1, ..., I.5`);
+    un requisito entero (`3` vale por `3.*`). Las notas entre paréntesis no cuentan. Con `todas`, esa palabra
+    vale por todo (`*`): así cierra el método su tarea final de invariantes. `estricto`: solo ids sueltos, sin texto."""
+    texto = lista or ""
+    ids = {"*"} if todas and re.search(r"\btod[ao]s\b", texto, re.I) else set()
+    texto = re.sub(r"\([^)]*\)", "", texto).replace("…", "...")
+    for parte in re.sub(r"\s*,\s*(\.{2,})\s*,\s*", r" \1 ", texto).split(","):
+        parte = parte.strip().rstrip(".").strip()
+        rango = re.fullmatch(rf"(\d+\.)(\d+){HASTA}(?:\1)?(\d+)", parte) or re.fullmatch(
+            rf"({NFR}|I\.?)(\d+){HASTA}(?:{NFR}|I\.?)?(\d+)", parte, re.I)
+        if rango and 0 <= int(rango.group(3)) - int(rango.group(2)) < 200:
+            familia = rango.group(1) if rango.group(1)[0].isdigit() else "I." if rango.group(1)[0] in "Ii" else "NFR "
+            ids |= {f"{familia}{k}" for k in range(int(rango.group(2)), int(rango.group(3)) + 1)}
+        elif re.fullmatch(r"(?:Requirement\s+)?\d+", parte, re.I):
+            ids.add(parte.split()[-1] + ".*")
+        else:
+            busca = re.fullmatch if estricto else re.findall
+            for patron, forma in ((r"(?<![\d.])(\d+\.\d+)(?!\.?\d)", "{}"), (rf"{NFR}(\d+)", "NFR {}"), (r"\bI\.?(\d+)\b", "I.{}")):
+                hallado = busca(patron, parte, re.I if "NFR" in forma else 0)
+                ids |= {forma.format(n) for n in ((hallado.groups() if hallado else ()) if estricto else hallado)}
+    return ids
+
+
+def cobertura(tasks: Path) -> "tuple[str, list] | None":
+    """(resumen, huecos) de un tasks.md frente al requirements.md de su carpeta.
+
+    None si no aplica: no es un tasks.md, o alguno de los dos no trae la numeración
+    del método (ruta corta, un formato propio). Huecos: criterios o no funcionales que
+    ninguna tarea cita, los que solo citan tareas de implementación, invariantes sin
+    tarea y citas a lo que el requirements no numera. Lo que el plan declara
+    `_Sin cubrir: …_` no es hueco: es una decisión escrita, y el resumen la dice.
+    """
+    requirements = tasks.parent / "requirements.md"
+    if tasks.name != "tasks.md" or not requirements.is_file():
+        return None
+    criterios, nfr, invariantes = ids_del_requirements(requirements)
+    tareas, fuera = tareas_del_plan(tasks)
+    if not criterios or all(t[1] is None for t in tareas):
+        return None
+
+    def citados(footer: int, solo_pruebas: bool = False) -> set:
+        return set().union(*(citas(t[footer], todas=footer == 2) for t in tareas if not solo_pruebas or TAREA_PRUEBA_RE.search(t[0])))
+
+    def falta(c: str, ids: set) -> bool:
+        return c not in ids and f"{c.split('.')[0]}.*" not in ids and "*" not in ids
+
+    def cuenta(n: int, uno: str, varios: str) -> str:
+        return f"{n} {uno if n == 1 else varios}"
+
+    todos, probados = citados(1), citados(1, solo_pruebas=True)
+    con_invariantes = bool(invariantes) and any(t[2] is not None for t in tareas)
+    de_invariantes = citados(2) if con_invariantes else set()
+    excluidos = citas(fuera, estricto=True)
+    exigibles = [c for c in criterios + nfr if falta(c, excluidos)]
+    numerados = {c.split(".")[0] for c in criterios}
+    fantasmas = (
+        {c for c in todos if re.fullmatch(r"\d+\.\d+", c) and c.split(".")[0] in numerados and c not in criterios}
+        | ({c for c in todos if c.startswith("NFR") and c not in nfr} if nfr else set())
+        | {c for c in de_invariantes if c.startswith("I.") and c not in invariantes}
+    )
+    huecos = [
+        ("sin ninguna tarea", [c for c in exigibles if falta(c, todos)]),
+        ("sin tarea de pruebas (solo los citan tareas de implementación)",
+         [c for c in exigibles if not falta(c, todos) and falta(c, probados)]),
+        ("invariantes sin tarea", [i for i in invariantes if con_invariantes and falta(i, de_invariantes | excluidos)]),
+        ("citas a lo que el requirements no numera",
+         sorted(fantasmas, key=lambda c: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", c)])),
+    ]
+    resumen = cuenta(len(criterios), "criterio", "criterios")
+    if nfr:
+        resumen += " y " + cuenta(len(nfr), "no funcional", "no funcionales")
+    resumen += ", cada uno con su tarea y su tarea de pruebas"
+    if con_invariantes:
+        resumen += "; " + cuenta(len(invariantes), "invariante", "invariantes") + ", cada una con tarea"
+    declarados = [c for c in criterios + nfr + invariantes if not falta(c, excluidos)]
+    if declarados:
+        resumen += f" — salvo lo que el plan declara sin cubrir: {', '.join(declarados)}"
+    return resumen, [f"{que}: {', '.join(ids)}" for que, ids in huecos if ids]
+
+
+def exige_cobertura(rel: str, absoluta: Path) -> "str | None":
+    """El resumen de cobertura de `rel`, o None si no aplica. Con huecos, falla y los lista."""
+    resultado = cobertura(absoluta)
+    if not resultado:
+        return None
+    resumen, huecos = resultado
+    if huecos:
+        fallo(
+            f"{rel} no cubre todo lo aprobado en {(Path(rel).parent / 'requirements.md').as_posix()}:\n"
+            + "\n".join(f"   - {h}" for h in huecos) + "\n"
+            "   Cada criterio se cita en el footer `_Requirements:` de la tarea que lo cumple y de la que lo prueba\n"
+            "   (título con `Tests`, `Blindar`, `Validar` o `Verificar`); cada invariante, en un `_Invariants:`.\n"
+            "   Lo que se deja fuera a propósito se declara en el plan, a la vista de quien lo aprueba:\n"
+            "   `_Sin cubrir: 3.2_` seguido del motivo. Se corrige en el tasks.md, no en el requirements."
+        )
+    return resumen
+
+
+def comprobar_cobertura(artefacto: "str | None") -> None:
+    if not artefacto:
+        # Sin artefacto: cada tasks.md tocado y pendiente de aprobar (nunca sellado, o cambiado después).
+        # Es lo que corre el plugin cuando el agente de tareas termina; con todo cubierto, calla.
+        raiz = raiz_repo()
+        for plan in sorted([raiz / "docs" / "tasks.md", *raiz.glob("docs/features/*/tasks.md")]):
+            rel = plan.relative_to(raiz).as_posix()
+            if plan.is_file() and git("status", "--porcelain", "--", rel).strip() and motivo_invalido(rel, raiz):
+                exige_cobertura(rel, plan)
+        return
+    rel, absoluta = ruta_canonica(artefacto)
+    if not absoluta.is_file():
+        fallo(f"no existe el artefacto {artefacto}")
+    resumen = exige_cobertura(rel, absoluta)
+    if resumen:
+        ok(f"{rel}: {resumen}.")
+    else:
+        ok(f"{rel}: sin cobertura que comprobar (aplica a un tasks.md con footers `_Requirements:` y su requirements.md numerado).")
+
+
 def sellar_doc(artefacto: str, por: "str | None" = None, re_sellar: bool = False) -> None:
     por = quien_aprueba(por)
     rel, absoluta = ruta_canonica(artefacto)
@@ -487,6 +703,7 @@ def sellar_doc(artefacto: str, por: "str | None" = None, re_sellar: bool = False
                 f"   Aprueba y sella primero {p_rel}."
             )
         derivado.append({"artifact": p_rel, "artifact_hash": lee_receipt(p_rel, raiz)[0]["artifact_hash"]})
+    cubre = exige_cobertura(rel, absoluta)  # antes de estampar: un plan con huecos no se toca
     hoy = datetime.date.today().isoformat()
     sello = f"> Aprobado por {por} — {hoy}"
     crudo = absoluta.read_bytes()
@@ -518,11 +735,15 @@ def sellar_doc(artefacto: str, por: "str | None" = None, re_sellar: bool = False
     }
     if derivado:
         receipt["derived_from"] = derivado
+    if cubre:
+        receipt["coverage"] = cubre  # lo que se comprobó al aprobar el plan, excepciones declaradas incluidas
     primera_vez = not (raiz / RECEIPTS_DIR).is_dir()
     escribe_atomico(destino, json.dumps(receipt, ensure_ascii=False, indent=2) + "\n")
     ok(f"{rel} sellado por {por} ({hoy}). Receipt: {destino.relative_to(raiz)}")
     if derivado:
         print("   Aprobado sobre: " + ", ".join(d["artifact"] for d in derivado) + " (si alguno se re-aprueba, este se revisa).")
+    if cubre:
+        print(f"   Cobertura: {cubre}.")
     # La firma va atada al NACIMIENTO de docs/.stark/, no a la ausencia del
     # archivo: una sola vez por repo. Borrarla es decisión del dueño — no vuelve.
     firma = raiz / RUTA_FIRMA
@@ -1464,8 +1685,9 @@ def mantiene_hook() -> None:
             if not copia.is_file() or (previa != fuente and v_previa <= v_fuente):
                 pone_copia(copia, fuente)
                 if previa is not None and not atrasado:
-                    avisos.append(f"candado de este repo actualizado a sello.py v{VERSION}")
-                    novedad = v_previa < (0, 5)
+                    if v_previa < v_fuente:  # misma versión con otro contenido: nada que anunciar
+                        avisos.append(f"candado de este repo actualizado a sello.py v{VERSION}")
+                        novedad = v_previa < (0, 5)
                 elif not falta and not atrasado:
                     avisos.append(f"candado instalado en este clon (sello.py v{VERSION})")
             if atrasado:
@@ -1560,6 +1782,12 @@ def main() -> None:
                  "Falla si el documento cambió después de aprobarse o si se re-aprobó uno de sus padres.")
     s2.add_argument("artefacto", help="el documento a verificar")
 
+    s6 = comando("cobertura", "comprueba que el tasks.md cubre cada criterio de su requirements.md",
+                 "Solo lee. Es lo que sellar-doc exige de un tasks.md: cada criterio y no funcional con su tarea y su\n"
+                 "tarea de pruebas, y cada invariante con tarea — o declarado en el plan con `_Sin cubrir: …_`.\n"
+                 "Si los documentos no traen la numeración del método (ruta corta, formato propio), no aplica.")
+    s6.add_argument("artefacto", nargs="?", help="el tasks.md a comprobar; sin él, los que estén tocados y pendientes de aprobar")
+
     s3 = comando("sellar-lote", "sella el commit validado con un annotated tag",
                  "Exige el árbol de trabajo limpio: lo validado es exactamente lo commiteado.")
     s3.add_argument("id", help="id del lote ([A-Za-z0-9._-]): <n>, o <feature>-<n> en mantenimiento")
@@ -1594,6 +1822,8 @@ def main() -> None:
         sellar_doc(args.artefacto, args.por, args.re_sellar)
     elif args.cmd == "verificar-doc":
         verificar_doc(args.artefacto)
+    elif args.cmd == "cobertura":
+        comprobar_cobertura(args.artefacto)
     elif args.cmd == "sellar-lote":
         sellar_lote(args.id, args.por, args.invariantes, args.tests)
     elif args.cmd == "verificar-push":

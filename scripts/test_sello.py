@@ -680,6 +680,226 @@ def cadena_y_evidencia(base):
     cierto("…y es el que cubre HEAD", "stark-lote-c4" in r.stdout, r.stdout)
 
 
+REQ_COBERTURA = """# Requirements: demo
+
+> Estado: PENDIENTE
+
+## Requirements
+
+### Requirement 1
+
+**User Story:** Como persona del consultorio, quiero entrar, para trabajar.
+
+#### Acceptance Criteria
+
+1. WHEN a user submits valid credentials THE SYSTEM SHALL create a session.
+2. IF the credentials are invalid THEN THE SYSTEM SHALL reject the login.
+
+### Requirement 2: Pacientes
+
+#### Acceptance Criteria
+
+1. WHEN a patient form is submitted THE SYSTEM SHALL store the patient.
+
+#### Notas
+
+1. Esta lista no es de criterios.
+
+## Non-Functional Requirements
+
+- NFR 1: THE SYSTEM SHALL keep clinical notes for 5 years.
+
+## Out of Scope
+
+1. Tampoco esta.
+
+<!-- Un ejemplo comentado no cuenta:
+### Requirement 8
+#### Acceptance Criteria
+1. WHEN nothing THE SYSTEM SHALL nothing.
+-->
+
+```markdown
+### Requirement 9
+#### Acceptance Criteria
+1. WHEN an example is shown THE SYSTEM SHALL ignore it.
+```
+"""
+
+
+def plan(login="1.1, 1.2", tests_login="1.1, 1.2", pacientes="2.1, NFR 1", tests_pacientes="2.1, NFR 1"):
+    return f"""# Tasks: demo
+
+> Estado: PENDIENTE
+
+## 0. Walking Skeleton
+
+- [ ] 1. Configurar el proyecto
+  - Criterio de hecho: arranca.
+  - _Requirements: -_
+
+## Slice 1
+
+- [ ] 2. Implementar el inicio de sesión
+  - _Requirements: {login}_
+- [ ] 3. Tests de integración del inicio de sesión
+  - _Requirements: {tests_login}_
+- [ ] 4a. Implementar el alta de pacientes
+  - _Requirements: {pacientes}_
+- [ ] 4b. Validar el alta y la retención de notas
+  - _Requirements: {tests_pacientes}_
+"""
+
+
+def cobertura_de_requisitos(base):
+    print("— Cobertura: un tasks.md no se sella si deja un criterio sin tarea o sin tarea de pruebas —")
+    repo = nuevo_repo(base, "proyecto-cobertura")
+    (repo / "docs/requirements.md").write_text(REQ_COBERTURA)
+    (repo / "docs/design.md").write_text("# Design: demo\n\n> Estado: PENDIENTE\n\nx\n")
+    tasks = repo / "docs/tasks.md"
+    commit_todo(repo, "inicial")
+    caso("sellar requirements", sello(repo, "sellar-doc", "docs/requirements.md", "--por", "Gabriela"), True)
+    caso("sellar design", sello(repo, "sellar-doc", "docs/design.md", "--por", "Gabriela"), True)
+
+    def comprueba(desc, texto, esperado_ok, dice=(), no_dice=()):
+        tasks.write_text(texto)
+        r = sello(repo, "cobertura", "docs/tasks.md")
+        bien = (r.returncode == 0) == esperado_ok and all(d in r.stdout for d in dice) and not any(d in r.stdout for d in no_dice)
+        cierto(desc, bien, r.stdout + r.stderr)
+
+    comprueba("un criterio que ninguna tarea cita: hueco", plan(login="1.1", tests_login="1.1"), False,
+              dice=("sin ninguna tarea: 1.2",), no_dice=("1.1,", "2.1", "NFR"))
+    r = sello(repo, "sellar-doc", "docs/tasks.md", "--por", "Gabriela")
+    cierto("…y sellar-doc lo rechaza sin tocar el documento ni dejar receipt",
+           r.returncode != 0 and "sin ninguna tarea: 1.2" in r.stdout and "> Estado: PENDIENTE" in tasks.read_text()
+           and not any("tasks" in f.name for f in (repo / "docs/.stark/receipts").glob("*.json")), r.stdout)
+    comprueba("citado solo por la tarea que lo implementa: falta su tarea de pruebas", plan(tests_login="1.1"), False,
+              dice=("sin tarea de pruebas (solo los citan tareas de implementación): 1.2",), no_dice=("sin ninguna tarea",))
+    comprueba("un no funcional sin tarea también es hueco", plan(pacientes="2.1", tests_pacientes="2.1"), False,
+              dice=("sin ninguna tarea: NFR 1",))
+    comprueba("citar un criterio que el requirements no numera", plan(tests_login="1.1, 1.2, 1.9"), False,
+              dice=("citas a lo que el requirements no numera: 1.9",))
+    comprueba("…pero de un requisito que no se pudo leer no opina (nunca bloquea por no entender)",
+              plan(tests_login="1.1, 1.2, 7.1"), True)
+    comprueba("los ejemplos en comentarios y en bloques de código no son criterios; otras listas numeradas, tampoco",
+              plan(), True, dice=("3 criterios y 1 no funcional, cada uno con su tarea y su tarea de pruebas",))
+    comprueba("rangos, un requisito entero y NFR sin espacio valen como cita",
+              plan(login="1.1-1.2", tests_login="1.1–2", pacientes="2, NFR1", tests_pacientes="2, NFR-1"), True)
+    comprueba("una nota entre paréntesis, un punto final, asteriscos o un checkbox a medias no inventan huecos",
+              plan(tests_login="1.1, 1.2 (ver RF-12, v1.0).").replace("_Requirements: 2.1, NFR 1_", "**Requirements:** 2.1, NFR 1")
+              .replace("- [ ] 3.", "- [~] 3."), True)
+    sin_12 = plan(login="1.1", tests_login="1.1")
+    comprueba("lo que se deja fuera a propósito se declara en el plan, y el resumen lo dice",
+              sin_12 + "\n_Sin cubrir: 1.2_ — pospuesto por decisión de Gabriela.\n", True,
+              dice=("salvo lo que el plan declara sin cubrir: 1.2",))
+    comprueba("…pero solo ids sueltos: un motivo metido en la declaración no exime nada por accidente",
+              sin_12 + "\n_Sin cubrir: 1.2 — va en la versión 2.1_\n", False, dice=("sin ninguna tarea: 1.2",))
+    tasks.write_text(plan())
+    r = sello(repo, "sellar-doc", "docs/tasks.md", "--por", "Gabriela")
+    cierto("completo, se sella y el sello dice la cobertura",
+           r.returncode == 0 and "Cobertura: 3 criterios y 1 no funcional" in r.stdout, r.stdout)
+    receipts = [json.loads(f.read_text()) for f in (repo / "docs/.stark/receipts").glob("*.json")]
+    cierto("…y el receipt del plan guarda qué se comprobó",
+           [r.get("coverage", "").startswith("3 criterios y 1 no funcional") for r in receipts if r["artifact"] == "docs/tasks.md"] == [True]
+           and not any("coverage" in r for r in receipts if r["artifact"] != "docs/tasks.md"), str(receipts))
+    tasks.write_text(tasks.read_text().replace("_Requirements: 2.1, NFR 1_", "_Requirements: 2.1_"))
+    r = sello(repo, "sellar-doc", "docs/tasks.md", "--por", "Gabriela", "--re-sellar")
+    cierto("re-sellar pasa por la misma comprobación", r.returncode != 0 and "sin ninguna tarea: NFR 1" in r.stdout, r.stdout)
+
+    print("— Cobertura en mantenimiento: cada invariante con su tarea —")
+    feature = repo / "docs/features/cambio"
+    feature.mkdir(parents=True)
+    (feature / "requirements.md").write_text(
+        "# Requirements: cambio\n\n> Estado: PENDIENTE\n\n## Invariantes Preservadas\n\n"
+        "1. **I.1** (`confirmada`) — El login no cambia.\n\n2. **I.2** (`inferida`) — La agenda no cambia.\n\n"
+        "## Requirements (del delta)\n\n### Requirement 1\n\n#### Acceptance Criteria\n\n"
+        "1. WHEN the user saves THE SYSTEM SHALL store the change.\n\n"
+        "## Non-Functional Requirements (del delta)\n\n1. THE SYSTEM SHALL escape every value.\n"
+    )
+    (feature / "design.md").write_text("# Design: cambio\n\n> Estado: PENDIENTE\n\nx\n")
+
+    def riesgo(blindaje="I.1, I.2"):
+        return ("# Tasks: cambio\n\n> Estado: PENDIENTE\n\n## Regression Shield\n\n"
+                f"- [ ] 1. Blindar el login y la agenda\n  - _Requirements: -_ | _Invariants: {blindaje}_\n\n## Delta\n\n"
+                "- [ ] 2. Modificar el guardado\n  - _Requirements: 1.1, NFR 1_ | _Invariants: I.1_\n"
+                "- [ ] 3. Tests del guardado\n  - _Requirements: 1.1, NFR 1_ | _Invariants: -_\n")
+
+    def del_feature(desc, texto, esperado_ok, dice=()):
+        (feature / "tasks.md").write_text(texto)
+        r = sello(repo, "cobertura", "docs/features/cambio/tasks.md")
+        cierto(desc, (r.returncode == 0) == esperado_ok and all(d in r.stdout for d in dice), r.stdout + r.stderr)
+
+    del_feature("una invariante que ninguna tarea cita: hueco", riesgo("I.1"), False, dice=("invariantes sin tarea: I.2",))
+    del_feature("citar una invariante que no existe", riesgo("I.1, I.2, I.9"), False, dice=("no numera: I.9",))
+    del_feature("completo: criterios, no funcionales e invariantes", riesgo(), True,
+                dice=("1 criterio y 1 no funcional, cada uno con su tarea y su tarea de pruebas; 2 invariantes, cada una con tarea",))
+    del_feature("un rango con puntos suspensivos vale por todo el rango", riesgo("I.1, ..., I.2"), True)
+    del_feature("y `(todas)` en la tarea final vale por todas las invariantes", riesgo("I.1") + (
+        "\n## No-Regression Validation\n\n- [ ] 4. Verificar regresión: suite completa\n  - _Requirements: -_ | _Invariants: I.1, ..., I.N (todas)_\n"), True)
+
+    print("— Cobertura: donde no aplica, calla —")
+    corta = repo / "docs/features/corta"
+    corta.mkdir(parents=True)
+    (corta / "requirements.md").write_text(
+        "# Requirements: pie\n\n> Estado: PENDIENTE\n> Ruta: corta\n\n## Requirements (del delta)\n\n### Requirement 1\n\n"
+        "#### Acceptance Criteria\n\n1. THE SYSTEM SHALL render a footer.\n\n## Tasks por riesgo\n\n"
+        "- [ ] 1. Correr la línea de partida\n- [ ] 2. Escribir primero las pruebas\n- [ ] 3. Modificar el layout\n"
+    )
+    r = sello(repo, "sellar-doc", "docs/features/corta/requirements.md", "--por", "Gabriela")
+    cierto("ruta corta (documento único, sin footers): se sella como siempre", r.returncode == 0 and "Cobertura" not in r.stdout, r.stdout)
+    libre = nuevo_repo(base, "proyecto-cobertura-libre")
+    (libre / "docs/requirements.md").write_text(REQ_COBERTURA)
+    (libre / "docs/tasks.md").write_text("# Tasks: a mano\n\n> Estado: PENDIENTE\n\n- [ ] 1. Implementar todo\n- [ ] 2. Tests de todo\n")
+    commit_todo(libre, "inicial")
+    caso("sellar requirements", sello(libre, "sellar-doc", "docs/requirements.md", "--por", "Gabriela"), True)
+    r = sello(libre, "sellar-doc", "docs/tasks.md", "--por", "Gabriela")
+    cierto("un tasks.md sin footers de trazabilidad no se juzga: se sella", r.returncode == 0 and "Cobertura" not in r.stdout, r.stdout)
+    r = sello(libre, "cobertura", "docs/tasks.md")
+    cierto("…y `cobertura` dice que no hay nada que comprobar", r.returncode == 0 and "sin cobertura que comprobar" in r.stdout, r.stdout)
+    (libre / "docs/requirements.md").write_text(
+        "# Requirements: demo\n\n### Requirement 1\n\n#### Acceptance Criteria\n\n1. WHEN a THE SYSTEM SHALL b.\n1. WHEN c THE SYSTEM SHALL d.\n")
+    (libre / "docs/tasks.md").write_text("# Tasks: demo\n\n- [ ] 1. Implementar todo\n  - _Requirements: 1.1, 1.2_\n")
+    r = sello(libre, "cobertura", "docs/tasks.md")
+    cierto("una numeración repetida en el requirements no se adivina: no opina", r.returncode == 0 and "sin cobertura que comprobar" in r.stdout, r.stdout)
+
+    print("— Cobertura al terminar el agente de tareas (hook del plugin): el plan llega completo a quien lo aprueba —")
+    tasks.write_text(tasks.read_text().replace("_Requirements: 2.1_", "_Requirements: 2.1, NFR 1_"))
+    caso("el plan sellado vuelve a coincidir con lo aprobado", sello(repo, "verificar-doc", "docs/tasks.md"), True)
+    (feature / "tasks.md").write_text(riesgo())
+    commit_todo(repo, "planes")
+    r = sello(repo, "cobertura")
+    cierto("sin planes tocados, `cobertura` a secas calla", r.returncode == 0 and not r.stdout.strip(), r.stdout)
+
+    def al_terminar(agente="stark:descompositor-riesgo-mantenimiento", cwd=repo, **extra):
+        """Lo que el hook le dice al agente que quiere terminar ("" si lo deja terminar)."""
+        r = run([sys.executable, str(RAIZ / "scripts/guardia.py")], base, stdin=json.dumps(
+            {"hook_event_name": "SubagentStop", "agent_type": agente, "cwd": str(cwd), **extra}, ensure_ascii=False))
+        try:
+            datos = json.loads(r.stdout)
+        except ValueError:
+            return ""
+        return datos.get("reason", "") if datos.get("decision") == "block" else ""
+
+    cierto("un plan completo: el agente termina sin más", al_terminar() == "")
+    tasks.write_text(tasks.read_text().replace("- [ ] 2.", "- [x] 2."))
+    cierto("marcar tareas de un plan ya aprobado no lo vuelve pendiente", al_terminar() == "")
+    (feature / "tasks.md").write_text(riesgo("I.1"))
+    r = sello(repo, "cobertura")
+    cierto("un plan tocado y pendiente de aprobar con un hueco: `cobertura` a secas lo encuentra",
+           r.returncode == 1 and "docs/features/cambio/tasks.md no cubre todo lo aprobado" in r.stdout, r.stdout)
+    dicho = al_terminar()
+    cierto("…y el agente de tareas no termina sin saberlo", "antes de terminar" in dicho and "invariantes sin tarea: I.2" in dicho, dicho)
+    cierto("lo mismo el agente de tareas de un proyecto nuevo", "I.2" in al_terminar("stark:descompositor-tareas"))
+    cierto("se le dice una sola vez: la segunda lo deja terminar (lo frena el sellado)", al_terminar(stop_hook_active=True) == "")
+    cierto("a otro agente no se le dice nada", al_terminar("stark:constructor-lotes") == "" and al_terminar("general-purpose") == "")
+    cierto("sin saber qué agente termina, calla", al_terminar(None) == "")
+    commit_todo(repo, "plan con hueco, de otra sesión")
+    cierto("un plan pendiente que este agente no tocó no es asunto suyo", al_terminar() == "")
+    fuera = base / "cobertura-sin-stark"
+    fuera.mkdir()
+    cierto("fuera de un proyecto stark, calla", al_terminar(cwd=fuera) == "")
+
+
 def identidad(base):
     print("— Quién aprueba: la identidad de git, nunca la de un agente —")
     repo = nuevo_repo(base, "proyecto-identidad")
@@ -1286,6 +1506,7 @@ def guardia(base):
     bash("y con la copia del hook", "python3 .git/hooks/stark-sello.py sellar-doc docs/design.md --re-sellar", True)
     bash("y con la ruta en una variable", 'S=/plugin/scripts/sello.py; python3 "$S" sellar-lote 4', True)
     bash("verificar-doc no pregunta", 'python3 "/plugin/scripts/sello.py" verificar-doc docs/requirements.md', False)
+    bash("comprobar la cobertura (solo lee) tampoco", 'python3 "/plugin/scripts/sello.py" cobertura docs/tasks.md', False)
     bash("buscar la palabra sellar-doc no pregunta", "grep -rn sellar-doc README.md", False)
     bash("correr la suite no pregunta", "python3 scripts/test_sello.py", False)
     bash("git push normal no pregunta", "git push -u origin main", False)
@@ -1587,7 +1808,10 @@ def copia_autonoma(base):
     (hooks / "stark-sello.py").write_text(SELLO_SRC.replace('VERSION = "', 'VERSION = "99.', 1))
     caso("una copia MÁS NUEVA que el plugin no se degrada", sello(repo, "verificar-doc", "docs/doc.md"), True)
     cierto("la copia nueva sigue en su sitio", 'VERSION = "99.' in (hooks / "stark-sello.py").read_text())
-    (hooks / "stark-sello.py").write_text(SELLO_SRC)
+    (hooks / "stark-sello.py").write_text(SELLO_SRC + "\n# mismo número, otro contenido\n")
+    r = sello(repo, "verificar-doc", "docs/doc.md")
+    cierto("mismo número con otro contenido (un cambio que no toca el candado): se refresca sin anunciarlo",
+           (hooks / "stark-sello.py").read_text() == SELLO_SRC and "actualizado" not in r.stdout, r.stdout)
 
 
 def hook_portable(base):
@@ -2201,6 +2425,7 @@ def main():
         candado_secretos(base)
         fugas_realistas(base)
         cadena_y_evidencia(base)
+        cobertura_de_requisitos(base)
         identidad(base)
         ramas_de_trabajo(base)
         cualquier_ref(base)

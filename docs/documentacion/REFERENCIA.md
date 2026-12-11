@@ -509,7 +509,7 @@ El agente `descompositor-riesgo-mantenimiento`:
 - [ ] Cada tarea tiene los 5 elementos (checkbox + número + verbo + sub-pasos + criterio de hecho) más el footer.
 - [ ] Tareas son chiquitas (1–3 archivos, 50–200 líneas estimadas).
 - [ ] Tests están como tareas independientes, no como sub-pasos.
-- [ ] Cada criterio EARS del `requirements.md` aparece referenciado en al menos una tarea.
+- [ ] Cada criterio EARS del `requirements.md` aparece referenciado en la tarea que lo cumple y en una tarea de tests. Lo comprueba `sello.py` al sellar el plan (sin sellar: `sello.py cobertura <tasks.md>`); lo que se deja fuera a propósito va escrito en el plan como `_Sin cubrir: X.Y_` y su motivo.
 - [ ] Hay al menos una tarea de tests E2E al final.
 
 **Mantenimiento (adicional):**
@@ -521,7 +521,7 @@ El agente `descompositor-riesgo-mantenimiento`:
 - [ ] Sección `## Integration` tiene una tarea aislada por cada punto de coexistencia (cada fila de Surface of Contact con riesgo medio/alto). NO se agrupan.
 - [ ] La última sección es `## No-Regression Validation` con una tarea final de verbo Verificar regresión que cubre **TODAS** las invariantes.
 - [ ] Cada invariante del requirements aparece referenciada en al menos una tarea.
-- [ ] Cada criterio EARS del delta aparece referenciado en al menos una tarea de implementación.
+- [ ] Cada criterio EARS del delta aparece referenciado en al menos una tarea de implementación y en una de tests.
 
 ### Recomendación importante
 

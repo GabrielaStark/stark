@@ -84,6 +84,8 @@ Cada tarea en `tasks.md` SIEMPRE tiene esta estructura:
 - Formato exacto: `_Requirements: X.Y, X.Z_ | _Invariants: I.A, I.B_`
 - `_Requirements:_` lista los criterios EARS del delta que la tarea cumple. Puede ser `-` si la tarea es de blindaje pura o de validación.
 - `_Invariants:_` lista las invariantes que la tarea afecta o blinda. Puede ser `-` si la tarea no toca código existente.
+- Cada criterio del delta se cita en la tarea que lo cumple **y** en la tarea de tests que lo verifica (un no funcional numerado, como `NFR n`); cada invariante, en al menos una tarea. Lo comprueba `sello.py` al sellar.
+- Lo que la persona decidió dejar fuera de este plan se declara en una línea aparte: `_Sin cubrir: X.Y_ — motivo` (dentro, solo ids de criterios; el motivo, fuera). Nunca por iniciativa tuya: si falta, se agrega la tarea.
 - **Mínimo uno de los dos debe tener referencia** en tareas de implementación, modificación o blindaje. Excepción documentada: las tareas estructurales — el gate de suite del Regression Shield, los Spikes y las de Documentation — pueden llevar ambos `-`.
 
 ## 3. Las 5 reglas operacionales
@@ -384,7 +386,7 @@ Mismo que sdd-tasks: "ejecuta todo tasks.md" rompe garantizado. Además, en mant
 
 ### Cobertura
 
-- [ ] Cada criterio EARS del requirements.md del delta aparece referenciado en al menos una tarea de implementación.
+- [ ] Cada criterio EARS del requirements.md del delta aparece referenciado en al menos una tarea de implementación y en una de tests (lo comprueba `sello.py` al sellar).
 - [ ] Cada invariante del requirements.md aparece referenciada en al menos una tarea (de Regression Shield o de modificación).
 - [ ] Cada invariante sin test existente tiene su tarea de blindaje en Regression Shield.
 - [ ] Cada fila de Surface of Contact con riesgo medio/alto tiene tarea(s) específica(s) que la tratan.

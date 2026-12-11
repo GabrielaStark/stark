@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.6.0 — ningún requisito sin plan ni sin prueba · 2026-12-11
+
+Mismos comandos y mismos gates; ningún paso nuevo para ti.
+
+**Qué cambia.** Un `tasks.md` ya no se sella si deja algo de su `requirements.md` sin cubrir: cada criterio y cada no funcional numerado debe citarse en la tarea que lo cumple y en una tarea de pruebas; en mantenimiento, además, cada invariante en al menos una tarea. Era una regla del método que revisaba el agente; ahora la comprueba `sello.py` leyendo los footers de trazabilidad, y el receipt del plan guarda qué se comprobó.
+
+- **El plan te llega completo.** Cuando el agente de tareas termina, el plugin comprueba el plan que escribió; si falta algo se lo dice — una sola vez — y él lo completa antes de que lo leas. No hay comando, pregunta ni confirmación nuevos.
+- **Lo que decidas dejar fuera queda escrito.** Una línea `_Sin cubrir: 3.2_` con su motivo en el plan: lo apruebas junto con él, y el sello lo dice.
+- **`sello.py cobertura [tasks.md]`** lo comprueba sin sellar (solo lee).
+
+**Qué no cambia.** Los planes ya sellados siguen valiendo: la cobertura se exige al sellar o re-sellar, no al verificar. No aplica a la ruta corta ni a documentos sin la numeración del método: ahí no opina.
+
+**Límite.** Comprueba lo que los footers declaran, no que la prueba afirme de verdad el criterio: eso lo sigues validando tú en cada lote.
+
+**Qué te toca a ti.** Actualizar con `/plugin update stark@iamgabstark`, y nada más: el candado no cambia (`sello.py` sigue en 0.6.0), así que ni el hook ni la copia de CI de tus proyectos piden ponerse al día. Si re-sellas un plan anterior a esta versión y tiene huecos, el sellado te los lista.
+
 ## 2.5.0 — correcciones de una evaluación independiente · 2026-12-11
 
 Mismos comandos y mismos gates. Sube la versión menor porque cambian comportamientos: el candado bloquea pushes que antes dejaba pasar, los agentes preguntan una sola vez y los documentos de un cambio chico salen más cortos.

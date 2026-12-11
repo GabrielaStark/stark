@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""guardia.py — hook PreToolUse del plugin stark: el agente no se aprueba solo.
+"""guardia.py — hook del plugin stark: el agente no se aprueba solo.
 
 Claude Code lo ejecuta antes de cada comando de shell (Bash, PowerShell,
 Monitor) y de cada Edit/Write (hooks/hooks.json). Casi siempre calla. Cuando la acción es una de las que en stark equivalen a una
@@ -39,6 +39,10 @@ intérprete (`python -c`, `node -e`) solo ve la escritura evidente al registro;
 el sello visible solo se vigila en Edit/Write; y en PowerShell mira más grueso
 (puede preguntar por una lectura). La verificación dura sigue siendo sello.py
 (hashes, hook pre-push, CI).
+
+También corre cuando el agente de tareas termina (SubagentStop): si el plan que
+acaba de escribir deja un criterio sin tarea o sin tarea de pruebas, se lo dice
+una vez para que lo complete antes de que la persona lo lea (`revisa_plan`).
 
 Nunca rompe el flujo: ante cualquier entrada inesperada sale en 0 sin opinar.
 """
@@ -309,6 +313,28 @@ def revisa_archivo(entrada: dict, cwd: str) -> None:
         )
 
 
+def revisa_plan(datos: dict, cwd: str) -> None:
+    """SubagentStop: el agente de tareas no entrega un plan con requisitos sin cubrir.
+
+    Corre `sello.py cobertura` (solo lee) sobre los tasks.md tocados y pendientes de aprobar. Si falta
+    algo se lo dice al agente — una vez: con `stop_hook_active` calla — para que lo complete antes de
+    que la persona lo lea. Lo que aun así quede sin cubrir lo frena `sellar-doc`.
+    """
+    if datos.get("stop_hook_active") or "descompositor" not in str(datos.get("agent_type") or "") or not es_proyecto_stark(cwd):
+        return
+    import subprocess
+
+    r = subprocess.run([sys.executable, str(Path(__file__).resolve().with_name("sello.py")), "cobertura"],
+                       cwd=cwd, capture_output=True, timeout=8)
+    salida = r.stdout.decode("utf-8", errors="replace").strip()
+    if r.returncode == 1 and "no cubre todo lo aprobado" in salida:
+        sys.stdout.buffer.write(json.dumps({"decision": "block", "reason": (
+            "stark · antes de terminar: el plan que escribiste deja requisitos sin cubrir.\n" + salida + "\n"
+            "Complétalo ahora (la tarea o la cita que falta). `_Sin cubrir:` no lo declares por tu cuenta: solo si la "
+            "persona ya decidió dejar eso fuera. Si te detuviste para preguntarle algo, termina con tus preguntas."
+        )}, ensure_ascii=False).encode("utf-8", errors="replace") + b"\n")
+
+
 def main() -> None:
     global MODO
     try:
@@ -317,7 +343,9 @@ def main() -> None:
         herramienta = datos.get("tool_name")
         entrada = datos.get("tool_input") or {}
         cwd = str(datos.get("cwd") or "")
-        if herramienta in ("Bash", "PowerShell", "Monitor"):  # las tres corren el `command` que reciben
+        if datos.get("hook_event_name") == "SubagentStop":
+            revisa_plan(datos, cwd)
+        elif herramienta in ("Bash", "PowerShell", "Monitor"):  # las tres corren el `command` que reciben
             revisa_shell(str(entrada.get("command") or ""), cwd, powershell=herramienta == "PowerShell")
         elif herramienta in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
             revisa_archivo(entrada, cwd)

@@ -67,6 +67,16 @@ El documento coincide con su sello, pero se aprobó **sobre** otro que después 
 1. Revisa el documento contra la versión vigente del que cambió.
 2. Si sigue valiendo tal cual (o tras ajustarlo), re-apruébalo y re-sella con `--re-sellar`. De arriba hacia abajo: primero design, luego tasks.
 
+### "El sellado del plan me bloquea: 'no cubre todo lo aprobado'"
+
+El `tasks.md` deja algo del requirements sin cubrir, y el mensaje dice qué: un criterio que ninguna tarea cita, uno que solo cita la tarea que lo implementa (falta la de pruebas), una invariante sin tarea, o una cita a un criterio que no existe.
+
+1. Lo normal es que no lo veas: el plugin se lo avisa al agente de tareas antes de que termine, y él completa el plan. Si llegó hasta ti, pídele al agente que lo complete (`/stark:tasks`) y vuelve a revisarlo.
+2. Cada criterio se cita en el footer `_Requirements:` de la tarea que lo cumple y de una tarea de pruebas (título con `Tests`, `Blindar`, `Validar` o `Verificar`); cada invariante, en un `_Invariants:`.
+3. Si decidiste dejar algo fuera de este plan, que quede escrito en él: una línea `_Sin cubrir: 3.2_` seguida del motivo. Lo apruebas junto con el plan.
+
+`sello.py cobertura <tasks.md>` lo comprueba sin sellar. No aplica en ruta corta ni a documentos sin la numeración del método. Los planes sellados antes de la 2.6 siguen valiendo: la cobertura se exige al sellar o re-sellar.
+
 ### "git me bloquea el push (código sin sellar / working tree sucio)"
 
 El hook pre-push revisa cada commit que llega a una rama protegida — `main`, `master` y la principal del remoto — y solo deja pasar código sellado (los pushes que solo tocan documentación pasan libres — aunque el candado de secretos sí los revisa, ver la entrada siguiente — y el candado se activa con el primer sello).

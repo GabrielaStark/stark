@@ -80,6 +80,8 @@ Cada tarea en `tasks.md` SIEMPRE tiene esta estructura:
 - Formato exacto: `_Requirements: X.Y, X.Z_`
 - Lista los criterios EARS del `requirements.md` que esta tarea cumple.
 - Tareas de setup pueden tener `_Requirements: -_` (no atan a EARS específico).
+- Cada criterio se cita en la tarea que lo cumple **y** en la tarea de tests que lo verifica; un no funcional numerado se cita `NFR n`. Lo comprueba `sello.py` al sellar: un criterio sin tarea o sin tarea de tests no se sella.
+- Lo que la persona decidió dejar fuera de este plan se declara en una línea aparte: `_Sin cubrir: X.Y_ — motivo` (dentro, solo ids de criterios; el motivo, fuera). Nunca por iniciativa tuya: si falta, se agrega la tarea.
 - Sin trazabilidad, no hay manera de saber si terminaste el feature o solo parte.
 
 ## 3. Las 4 reglas operacionales
@@ -358,7 +360,7 @@ Un lote = una revisión humana = los `[x]` que el humano marca. Sin atajos. La d
 - [ ] Las dependencias técnicas se respetan (datos → lógica → API → UI) — en modo vertical, DENTRO de cada slice; en modo layered, en todo el archivo.
 - [ ] En modo vertical: existe el Walking Skeleton antes de cualquier slice, y cada slice cierra con su criterio "demostrable de punta a punta".
 - [ ] La trazabilidad EARS es idéntica en ambos modos: solo cambió el agrupamiento, no la cobertura. Cada criterio EARS del requirements.md aparece referenciado en al menos una tarea.
-- [ ] No hay criterios EARS huérfanos (sin tarea que los implemente).
+- [ ] No hay criterios EARS huérfanos: cada uno tiene la tarea que lo implementa y la tarea de tests que lo verifica (lo comprueba `sello.py` al sellar).
 - [ ] No hay tareas sin justificación en design.md o requirements.md.
 
 ### Tests
