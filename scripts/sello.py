@@ -104,7 +104,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.5.2"
+VERSION = "0.5.3"
 SCHEMA = 2
 CANONICALIZACION = "checkbox-v2"
 CANONICALIZACIONES = ("checkbox-v1", "checkbox-v2")
@@ -516,7 +516,20 @@ def sellar_lote(lote_id: str, por: "str | None", invariantes: bool, tests: "str 
     exige_tree_limpio()
     tag = f"{PREFIJO_TAG}{lote_id}"
     if git("tag", "-l", tag).strip():
-        fallo(f"el tag {tag} ya existe. Un lote se sella una sola vez (¿features distintas? usa <feature>-<n>).")
+        sellado = git_rc("rev-list", "-n", "1", f"refs/tags/{tag}").stdout.strip()
+        head = git("rev-parse", "HEAD").strip()
+        if sellado == head:
+            fallo(f"el tag {tag} ya existe y sella este mismo commit: no hay nada que volver a sellar.")
+        if sellado and git_rc("merge-base", "--is-ancestor", sellado, head).returncode == 0:
+            fallo(
+                f"el tag {tag} ya existe y sella un commit anterior ({sellado[:12]}). Un lote se sella una sola vez:\n"
+                "   los commits posteriores son otro lote — séllalos con otro id (¿features distintas? usa <feature>-<n>)."
+            )
+        fallo(
+            f"el tag {tag} ya existe, pero el commit que selló ({sellado[:12]}) ya no está en esta rama\n"
+            "   (¿amend o rebase después de sellar?). El sello vale para el commit exacto y no se mueve:\n"
+            f"   revalida el commit actual y séllalo con otro id (p. ej. {lote_id}b)."
+        )
     if tests:
         # Evidencia en vez de declaración: la suite corre sobre el commit exacto
         # que se va a sellar (el tree ya está limpio) y un rojo no se sella.
@@ -652,13 +665,22 @@ def cobertura_de(commits: list) -> "tuple[str | None, set, bool]":
     return None, tags_usados, hay_codigo
 
 
-def tag_llega_al_remoto(tag: str, tags_del_push: set, remoto: "str | None") -> bool:
+def tag_en_remoto(tag: str, tags_del_push: set, remoto: "str | None") -> str:
+    """'llega' | 'falta' | 'distinto' — distinto: el remoto ya tiene un tag con
+    ese nombre sobre OTRO objeto (el mismo id sellado en dos clones). Un nombre
+    igual no es la misma evidencia."""
     if tag in tags_del_push:
-        return True
+        return "llega"
     if not remoto:
-        return False
+        return "falta"
     r = git_rc("ls-remote", "--tags", remoto, f"refs/tags/{tag}")
-    return r.returncode == 0 and bool(r.stdout.strip())
+    if r.returncode != 0:
+        return "falta"
+    en_remoto = {l.split()[0] for l in r.stdout.splitlines() if l.split()[1:] == [f"refs/tags/{tag}"]}
+    if not en_remoto:
+        return "falta"
+    local = git_rc("rev-parse", f"refs/tags/{tag}").stdout.strip()
+    return "llega" if local in en_remoto else "distinto"
 
 
 def candado_activo(raiz: Path) -> bool:
@@ -845,8 +867,14 @@ def verificar_push(remoto: "str | None" = None, url: "str | None" = None) -> Non
         ok("aún no hay sellos en este repo — el candado se activa con el primer sello. Push permitido.")
         return
 
+    if not updates and remoto is not None:
+        # git llama al hook aunque no haya nada que empujar (stdin vacío):
+        # no se entrega contenido, así que no hay nada que exigir.
+        ok("nada nuevo que empujar.")
+        return
+
     if not updates:
-        # Invocación manual (sin refs): pre-vuelo sobre HEAD.
+        # Invocación manual (sin refs ni remoto): pre-vuelo sobre HEAD.
         exige_tree_limpio(untracked=False)
         head = git("rev-parse", "HEAD").strip()
         tag = tag_valido_en(head)
@@ -881,8 +909,16 @@ def verificar_push(remoto: "str | None" = None, url: "str | None" = None) -> Non
             )
         hay_codigo = hay_codigo or con_codigo
         for t in sorted(tags_usados):
-            if not tag_llega_al_remoto(t, tags_del_push, remoto):
-                destino = remoto or "el remoto"
+            destino = remoto or "el remoto"
+            estado = tag_en_remoto(t, tags_del_push, remoto)
+            if estado == "distinto":
+                fallo(
+                    f"el código de {remote_ref} está sellado por {t}, pero {destino} ya tiene otro sello con ese nombre:\n"
+                    "   ese id de lote ya se usó (¿otra persona, u otro clon?) y el sello del remoto no se mueve.\n"
+                    f"   Tu tag nunca se entregó: bórralo (git tag -d {t}), trae el del remoto (git fetch --tags)\n"
+                    "   y sella tu lote con otro id."
+                )
+            if estado == "falta":
                 fallo(
                     f"el código de {remote_ref} está sellado por {t}, pero ese tag NO viaja en este push "
                     f"ni existe en {destino}.\n"

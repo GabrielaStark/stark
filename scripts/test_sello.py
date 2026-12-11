@@ -683,6 +683,77 @@ def ramas_de_trabajo(base):
          run(["git", "push", "-q", "origin", "wip2:trunk"], repo), False)
 
 
+def despues_de_sellar(base):
+    print("— Push sin nada nuevo: git llama al hook sin refs y no hay nada que exigir —")
+    remoto = base / "remoto-uso.git"
+    run(["git", "init", "-q", "--bare", "-b", "main", str(remoto)], base)
+    repo = nuevo_repo(base, "proyecto-uso")
+    (repo / "app.py").write_text("linea 1\nlinea 2\nlinea 3\n")
+    (repo / "docs/doc.md").write_text("# Doc\n\n> Estado: PENDIENTE\n\nx\n")
+    commit_todo(repo, "inicial")
+    git(repo, "remote", "add", "origin", str(remoto))
+    caso("instalar-hook", sello(repo, "instalar-hook"), True)
+    caso("push inicial", run(["git", "push", "-q", "-u", "origin", "main"], repo), True)
+    caso("sellar doc (activa el candado)", sello(repo, "sellar-doc", "docs/doc.md"), True)
+    commit_todo(repo, "doc sellado")
+    caso("push del sello", run(["git", "push", "-q", "origin", "main"], repo), True)
+    r = run(["git", "push", "origin", "main"], repo)
+    caso("repetir el push con HEAD de solo docs pasa: no hay nada que empujar", r, True)
+    cierto("y el hook lo dice", "nada nuevo que empujar" in r.stdout + r.stderr, r.stdout + r.stderr)
+    caso("el pre-vuelo manual (sin remoto) sigue exigiendo sello en HEAD", sello(repo, "verificar-push"), False)
+
+    print("— Corregir después de sellar: el sello no se mueve y sello dice qué sigue —")
+    (repo / "app.py").write_text("linea 1\nlinea 2 del lote\nlinea 3\n")
+    commit_todo(repo, "lote r-1")
+    caso("sellar-lote r-1", sello(repo, "sellar-lote", "r-1"), True)
+    r = sello(repo, "sellar-lote", "r-1")
+    caso("volver a sellar el mismo commit se rechaza", r, False)
+    cierto("y dice que ya está sellado", "este mismo commit" in r.stdout + r.stderr, r.stdout + r.stderr)
+    (repo / "app.py").write_text("linea 1\nlinea 2 del lote, corregida\nlinea 3\n")
+    git(repo, "commit", "-q", "-a", "--amend", "--no-edit")
+    caso("amend después de sellar: el push a main se bloquea",
+         run(["git", "push", "-q", "origin", "main"], repo), False)
+    r = sello(repo, "sellar-lote", "r-1")
+    caso("re-sellar con el mismo id se rechaza (el sello no se mueve)", r, False)
+    cierto("y el aviso nombra el amend/rebase y propone otro id",
+           "amend o rebase" in r.stdout + r.stderr and "r-1b" in r.stdout + r.stderr, r.stdout + r.stderr)
+    caso("el commit corregido se sella con otro id", sello(repo, "sellar-lote", "r-1b"), True)
+    caso("y así llega a main", run(["git", "push", "-q", "origin", "main"], repo), True)
+    (repo / "app.py").write_text("linea 1\nlinea 2 del lote, corregida\nlinea 3 nueva\n")
+    commit_todo(repo, "trabajo posterior al sello")
+    r = sello(repo, "sellar-lote", "r-1b")
+    caso("commits posteriores con un id ya usado se rechazan", r, False)
+    cierto("y el aviso dice que son otro lote", "son otro lote" in r.stdout + r.stderr, r.stdout + r.stderr)
+    caso("con el id siguiente, se sellan", sello(repo, "sellar-lote", "r-2"), True)
+    caso("y llegan a main", run(["git", "push", "-q", "origin", "main"], repo), True)
+
+    print("— El mismo id de lote en dos clones: un nombre igual no es la misma evidencia —")
+    otro = base / "clon-uso"
+    run(["git", "clone", "-q", str(remoto), str(otro)], base)
+    git(otro, "config", "user.email", "o@t")
+    git(otro, "config", "user.name", "otra persona")
+    caso("instalar-hook en el segundo clon", sello(otro, "instalar-hook"), True)
+    (repo / "a.py").write_text("a\n")
+    commit_todo(repo, "lote x-1 (primer clon)")
+    caso("el primer clon sella x-1", sello(repo, "sellar-lote", "x-1"), True)
+    caso("y lo entrega", run(["git", "push", "-q", "origin", "main"], repo), True)
+    (otro / "b.py").write_text("b\n")
+    commit_todo(otro, "lote x-1 (segundo clon)")
+    caso("el segundo clon sella x-1 sin saber del primero", sello(otro, "sellar-lote", "x-1"), True)
+    caso("integra lo del remoto con una fusión limpia",
+         run(["git", "pull", "-q", "--no-rebase", "--no-edit", "--no-tags", "origin", "main"], otro), True)
+    r = run(["git", "push", "origin", "main"], otro)
+    caso("su push se bloquea: su x-1 no es el x-1 del remoto", r, False)
+    cierto("y el aviso dice que ese id ya se usó", "ya tiene otro sello con ese nombre" in r.stdout + r.stderr,
+           r.stdout + r.stderr)
+    git(otro, "tag", "-d", "stark-lote-x-1")
+    git(otro, "fetch", "-q", "--tags", "origin")
+    caso("borrado su tag sin entregar, sella con otro id", sello(otro, "sellar-lote", "x-2"), True)
+    r = run(["git", "push", "origin", "main"], otro)
+    caso("y entrega: la fusión limpia no pide sello propio", r, True)
+    caso("un push repetido tras la fusión también pasa", run(["git", "push", "origin", "main"], otro), True)
+
+
 def verificacion_en_ci(base):
     print("— Verificación en el servidor: instalar-ci y verificar-rango —")
     remoto = base / "remoto-ci.git"
@@ -1027,6 +1098,7 @@ def main():
         cadena_y_evidencia(base)
         identidad(base)
         ramas_de_trabajo(base)
+        despues_de_sellar(base)
         verificacion_en_ci(base)
         guardia(base)
         repos_de_evals(base)

@@ -75,6 +75,7 @@ El hook pre-push revisa cada commit que llega a una rama protegida — `main`, `
 
 - Si es trabajo en curso que solo quieres respaldar o pasar por CI: empújalo a una rama de trabajo (cualquiera que no sea protegida) — ahí no se exige sello. Para cambiar cuáles son protegidas: `{"ramas_protegidas": ["main", "release/*"]}` en `docs/.stark/config.json` (`["*"]` = todas).
 - Si empujas un lote validado: commitea o descarta los cambios pendientes (los archivos sin trackear no bloquean el push, sí el sellado), `sello.py sellar-lote <id>` (`<feature>-<n>` en mantenimiento; lo corre `/stark:build`, o tú con `python3 .git/hooks/stark-sello.py`), y empuja con `git push` — el tag viaja solo (`push.followTags`, lo activa `instalar-hook`); si lo desactivaste: `git push <remoto> <rama> refs/tags/stark-lote-<id>`.
+- Si ya habías sellado y después cambiaste el commit (`git commit --amend`, `git rebase`, `git pull --rebase`): el sello vale para el commit exacto y no se mueve. Revalida y sella el commit actual con otro id (`sellar-lote <id>b`). Para traer lo del remoto sin perder el sello, integra con fusión (`git pull --no-rebase`): una fusión limpia no pide sello propio.
 - Si el bloqueo te sorprende, esa sorpresa es el punto: algo cambió después de la validación. Revalida con el humano antes de entregar.
 - `git push --no-verify` salta el candado — úsalo solo sabiendo que rompes la cadena de evidencia.
 
