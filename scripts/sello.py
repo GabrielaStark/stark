@@ -753,13 +753,28 @@ def commits_introducidos(local_sha: str, remote_sha: str, remoto: "str | None", 
     return [c for c in r.stdout.splitlines() if c]
 
 
+_DE_COMMIT: dict = {}
+
+
+def de_commit(que, sha: str):
+    """`que(sha)`, una vez por ejecución: las refs nuevas de un mismo push (muchos
+    tags, varias ramas) comparten casi todos sus commits."""
+    if (que, sha) not in _DE_COMMIT:
+        _DE_COMMIT[que, sha] = que(sha)
+    return _DE_COMMIT[que, sha]
+
+
+def trae_codigo(sha: str) -> bool:
+    return not solo_docs([a for a in archivos_de_commit(sha) if not hook_versionado(sha, a)])
+
+
 def cobertura_de(commits: list) -> "tuple[str | None, set, bool]":
     """(primer commit de código SIN sello | None, tags que cubren, ¿hay código?) de una lista de commits."""
-    sellados = {c: tag_valido_en(c) for c in commits}
+    sellados = {c: de_commit(tag_valido_en, c) for c in commits}
     sellados = {c: t for c, t in sellados.items() if t}
     tags_usados, hay_codigo = set(), False
     for c in commits:
-        if solo_docs([a for a in archivos_de_commit(c) if not hook_versionado(c, a)]):
+        if not de_commit(trae_codigo, c):
             continue
         hay_codigo = True
         cobertura = next(

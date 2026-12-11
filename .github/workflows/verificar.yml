@@ -8,12 +8,15 @@ permissions:
 
 jobs:
   verificar:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # El README declara Python 3.9+: se prueba la más vieja declarada y una reciente.
-        python: ["3.9", "3.12"]
+        # El README declara Python 3.9+ (es el python3 que trae macOS): se prueba la más vieja declarada
+        # y una reciente. La 3.9 ya no se publica para la imagen más nueva de Ubuntu: corre en la 24.04.
+        include:
+          - {python: "3.9", os: ubuntu-24.04}
+          - {python: "3.12", os: ubuntu-latest}
     steps:
       - uses: actions/checkout@v7
         with:

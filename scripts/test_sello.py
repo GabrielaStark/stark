@@ -1046,6 +1046,26 @@ def rama_de_trabajo_no_excusa(base):
     caso("…sí pasa a la rama protegida", run(["git", "push", "origin", "HEAD:refs/heads/release"], repo), True)
 
 
+def muchas_refs_nuevas(base):
+    print("— Muchas refs nuevas en un push: cada commit se revisa una vez, no una por ref —")
+    repo, remoto = proyecto_con_remoto(base, "muchas")
+    caso("instalar-hook", sello(repo, "instalar-hook"), True)
+    caso("sellar doc (activa el candado)", sello(repo, "sellar-doc", "docs/doc.md", "--por", "Persona de Prueba"), True)
+    commit_todo(repo, "doc sellado")
+    caso("push del sello", run(["git", "push", "-q", "origin", "main"], repo), True)
+    for i in range(1, 13):
+        (repo / "docs/notas.md").write_text(f"nota {i}\n")
+        commit_todo(repo, f"nota {i}")
+        git(repo, "tag", f"v{i}")
+    traza = base / "traza-muchas.txt"  # GIT_TRACE: una línea por cada git que corre, también los del hook
+    caso("12 tags nuevos sobre 12 commits encadenados pasan (solo docs)",
+         run(["git", "push", "origin", "--tags"], repo, env={"GIT_TRACE": str(traza)}), True)
+    consultas = sum("tag --points-at" in l for l in traza.read_text(encoding="utf-8", errors="replace").splitlines())
+    cierto("…y el sello de cada commit se consulta una vez (12), no una por cada tag que lo alcanza (78)",
+           consultas == 12, f"consultas de sello: {consultas}")
+    cierto("…los 12 llegaron al remoto", all(en_remoto(remoto, f"refs/tags/v{i}") for i in range(1, 13)))
+
+
 def despues_de_sellar(base):
     print("— Push sin nada nuevo: git llama al hook sin refs y no hay nada que exigir —")
     remoto = base / "remoto-uso.git"
@@ -2187,6 +2207,7 @@ def main():
         merge_y_fecha(base)
         rama_principal_sin_candado(base)
         rama_de_trabajo_no_excusa(base)
+        muchas_refs_nuevas(base)
         despues_de_sellar(base)
         verificacion_en_ci(base)
         guardia(base)
