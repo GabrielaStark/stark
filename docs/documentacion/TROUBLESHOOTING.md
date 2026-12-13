@@ -11,6 +11,7 @@ Soluciones a los problemas más comunes durante el uso de stark, agrupadas en ge
 **Posibles causas:**
 
 - **Plugin no cargado:** en `/plugin` el plugin `stark` debe aparecer habilitado; si no, `/plugin install stark@iamgabstark`. Carga en la siguiente sesión o tras `/reload-plugins`. Los agentes del plugin se listan con su namespace (`stark:analista-entrevistas`).
+- **`/plugin` no está disponible** ("isn't available in this environment"): estás en la app de Claude, que no muestra ese panel. Instala o actualiza desde la terminal: `claude plugin marketplace add https://github.com/GabrielaStark/stark.git` y `claude plugin install stark@iamgabstark` (o `claude plugin update stark@iamgabstark`). Si falla con "SSH authentication failed", quita el catálogo (`claude plugin marketplace remove iamgabstark`) y agrégalo con esa dirección HTTPS.
 - **Copia del plugin vieja o dañada:** `/plugin update stark@iamgabstark`; si sigue igual, desinstálalo y vuelve a instalarlo desde `/plugin`. No edites los archivos del plugin: viven en la caché de Claude Code y se reemplazan al actualizar.
 - **Versión de Claude Code muy vieja:** actualiza con `claude update`.
 

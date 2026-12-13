@@ -31,6 +31,15 @@ Instalas el plugin, corres `/stark:init`, y el framework te lleva fase por fase:
 
 En la segunda aparece la ficha del plugin: elige **Install for you (user scope)** con Enter. El plugin carga en la siguiente sesión, o en esta con `/reload-plugins`: en `/plugin` debe aparecer `stark` habilitado.
 
+**¿Usas la app de Claude (escritorio o web) o no tienes llaves SSH para GitHub?** `/plugin` abre un panel que la app no muestra ("isn't available in this environment"). Instala desde la terminal de tu computadora, por HTTPS:
+
+```
+claude plugin marketplace add https://github.com/GabrielaStark/stark.git
+claude plugin install stark@iamgabstark
+```
+
+Luego cierra y vuelve a abrir Claude Code. `claude plugin list` debe mostrar `stark`. Si ya lo habías agregado y falla con "SSH authentication failed", quítalo primero: `claude plugin marketplace remove iamgabstark`. Y si dice "Could not resolve hostname github.com", el problema es tu red, no stark: comprueba que `ping -c 2 github.com` responda.
+
 **Usarlo en un proyecto.**
 
 1. Ve a la carpeta de tu proyecto. Si es nuevo: una carpeta vacía y `git init`.
@@ -51,7 +60,7 @@ En la segunda aparece la ficha del plugin: elige **Install for you (user scope)*
 
 **Cuánto consume.** Medido en diciembre de 2026 sobre un sistema chico, en USD equivalentes de tu plan: leer tu sistema la primera vez, unos 2; después, un cambio chico alrededor de 1.4 y un feature completo unos 9. [Detalle](#stack-y-requisitos).
 
-**Actualizar.** `/plugin update stark@iamgabstark`, o activa auto-update una vez en `/plugin` → Marketplaces → iamgabstark. La versión nueva carga en la siguiente sesión o tras `/reload-plugins`.
+**Actualizar.** `/plugin update stark@iamgabstark`, o activa auto-update una vez en `/plugin` → Marketplaces → iamgabstark. Desde la terminal: `claude plugin marketplace update iamgabstark` y `claude plugin update stark@iamgabstark`. La versión nueva carga en la siguiente sesión o tras `/reload-plugins`.
 
 Si quieres entender el porqué de cada pieza antes de instalar, sigue leyendo. Si quieres el camino completo paso a paso, [QUICKSTART](docs/documentacion/QUICKSTART.md).
 
