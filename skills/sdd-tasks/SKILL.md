@@ -318,7 +318,7 @@ La unidad de ejecución es el **lote**: en modo vertical (default), un lote = UN
 
 Las tareas de **validación intermedia** van SOLAS, nunca loteadas: son puntos de control donde el humano decide si el bloque anterior quedó bien.
 
-El detalle operativo completo (prompts, encadenamiento, cuándo cerrar la conversación) vive en `${CLAUDE_PLUGIN_ROOT}/docs/documentacion/REFERENCIA.md` §6.
+El detalle operativo completo (qué hace el comando, qué revisa el humano, cuándo cerrar la conversación) vive en `${CLAUDE_PLUGIN_ROOT}/docs/documentacion/REFERENCIA.md` §6.
 
 ### Anti-patrón fatal
 

@@ -2,13 +2,13 @@
 
 El camino feliz, de principio a fin. Elige tu caso de uso **una vez** y sigue su pista lineal — sin filtrar mentalmente los otros casos en cada paso.
 
-¿Quieres el porqué de cada decisión? → [`PRINCIPIOS.md`](PRINCIPIOS.md). ¿El detalle exhaustivo (checklists completos, las 9 secciones del design, Surface of Contact)? → [`REFERENCIA.md`](REFERENCIA.md) (la referencia). ¿Algo se trabó? → [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
+¿Quieres el porqué de cada decisión? → [`PRINCIPIOS.md`](PRINCIPIOS.md). ¿El detalle exhaustivo (checklists completos, las 9 secciones del design, Surface of Contact)? → [`REFERENCIA.md`](REFERENCIA.md) (la referencia). ¿Algo se trabó? → [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md). ¿Cómo se ve en la práctica? → [`EJEMPLO.md`](EJEMPLO.md).
 
 ---
 
 ## Arranca
 
-Instala stark una vez por máquina como plugin de Claude Code (`/plugin marketplace add GabrielaStark/stark` y `/plugin install stark@iamgabstark`; carga en la siguiente sesión o tras `/reload-plugins`; detalle en el [README](../../README.md#quick-start)) y grábate **la regla de oro**: lo que stark te entrega es la herramienta — comandos, agentes, skills, `sello.py`, templates y este manual viven en la caché de plugins, fuera de tu repo; lo que TÚ escribes es el producto — tu código y tus specs de `docs/`, esos sí se commitean. Tu repo nunca carga la herramienta, y actualizar stark es `/plugin update stark@iamgabstark`.
+Instala stark una vez por máquina como plugin de Claude Code (`/plugin marketplace add GabrielaStark/stark` y `/plugin install stark@iamgabstark`; carga en la siguiente sesión o tras `/reload-plugins`; desde la terminal o la app de Claude, y el detalle, en el [README](../../README.md#empieza-en-5-minutos)) y grábate **la regla de oro**: lo que stark te entrega es la herramienta — comandos, agentes, skills, `sello.py`, templates y este manual viven en la caché de plugins, fuera de tu repo; lo que TÚ escribes es el producto — tu código y tus specs de `docs/`, esos sí se commitean. Tu repo nunca carga la herramienta, y actualizar stark es `/plugin update stark@iamgabstark`.
 
 Un solo riel: los comandos `/stark:*`. No hay prompt que copiar ni nada que memorizar.
 
@@ -112,9 +112,10 @@ Las fases 1–6 son la columna vertebral; `/stark:review` y `/stark:audit` son t
   - **Cadena.** Los sellos van encadenados: si re-apruebas requirements, design y tasks te piden revisión antes de seguir.
   - **Lotes.** En build, el lote validado se sella con un tag de git sobre el commit exacto, y **el tag viaja en el mismo push que el código** (solo, con `git push`). Si el proyecto tiene suite, el sello la ejecuta antes de sellar.
   - **El candado.** El hook pre-push revisa commit por commit y bloquea el código sin sellar que llega a tu rama principal. Las demás ramas son de trabajo: ahí puedes empujar el lote en curso sin sello, para respaldarlo. Los pushes de solo documentación pasan, y el candado se activa con el primer sello.
+  - **Pruebas.** El plan no se sella si deja un criterio sin tarea o sin prueba, y el lote no se sella si un criterio no tiene una prueba que lo nombre y pase. Lo resuelve el agente antes de enseñártelo: tú no haces nada extra.
   - **Secretos.** El mismo hook trae un **candado de secretos** que corre siempre, con o sin sellos y docs incluidos: una credencial con pinta real bloquea el push. El aviso nunca muestra el valor; un falso positivo lo eximes tú marcando la línea con `stark:no-secreto` o con su huella.
   - **Prototipo.** Su aprobación es distinta por diseño: la da el cliente y queda en el validation-log.
-  - **Límites.** RDD es **experimental**: candado contra el descuido y la deriva — `--no-verify` lo salta y el hook es por clon; límites completos en el README.
+  - **Límites.** RDD es **experimental**: candado contra el descuido y la deriva — `--no-verify` lo salta y el hook es por clon; límites completos en [`SELLOS.md`](SELLOS.md).
 
 Los checklists de validación de cada fase (qué revisar antes de aprobar) están completos en la referencia: [requirements](REFERENCIA.md#2-fase-2-requirements-levantamiento) · [prototipo](REFERENCIA.md#3-fase-3-prototipo-visual-opcional) · [design](REFERENCIA.md#4-fase-4-design-diseño-técnico) · [tasks](REFERENCIA.md#5-fase-5-tasks-descomposición) · [build](REFERENCIA.md#6-fase-6-build--ejecución-del-código).
 

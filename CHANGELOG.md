@@ -13,6 +13,8 @@ Mismos comandos y mismos gates; ningún paso, documento ni agente nuevo.
 
 **Qué no cambia.** Los sellos, el candado de push y la evidencia por criterio: estas pruebas llevan el número de su criterio como cualquier otra.
 
+**Documentación.** El README dice primero qué es stark y qué te da, y es más corto: el detalle de sellos y candados pasó, íntegro, a `docs/documentacion/SELLOS.md`. La referencia de la fase de build ya no trae prompts para copiar: describe `/stark:build`, que es como se usa; y en las demás fases el comando va primero y la invocación manual del subagente queda como alternativa.
+
 **Límite.** No es una demostración matemática: son muchos casos, no todos. Y es una regla para el agente, no un candado: nada bloquea el sello si el agente no la sigue; lo ves al revisar el lote.
 
 ## 2.7.0 — cada criterio del lote con su prueba · 2026-12-11

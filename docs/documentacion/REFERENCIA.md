@@ -70,7 +70,7 @@ Esta fase produce el `requirements.md` correspondiente a tu caso. Tres caminos:
 
 ### 2A. Nuevo — usando `analista-entrevistas`
 
-Mete en `docs/inputs/` todo lo que tengas (transcripciones, screenshots, fotos de diagramas, PDFs, notas); el agente lee todo. Invocación:
+Mete en `docs/inputs/` todo lo que tengas (transcripciones, screenshots, fotos de diagramas, PDFs, notas); el agente lee todo. Corre `/stark:requirements`: el comando invoca al agente y, cuando apruebas, sella el documento. A mano, invocando al subagente (sin el sellado que hace el comando):
 
 ```
 Use the analista-entrevistas subagent to produce docs/requirements.md
@@ -104,7 +104,7 @@ Si todo eso está, aprueba: invoca la fase siguiente (`/stark:design`, o `/stark
 
 ### 2B. Reingeniería — usando `arqueologo-codigo`
 
-Mete en `docs/analysis/` tus `.md` de análisis arqueológico previo. Asegúrate de que el código legacy esté accesible. Invocación:
+Mete en `docs/analysis/` tus `.md` de análisis arqueológico previo. Asegúrate de que el código legacy esté accesible. Corre `/stark:requirements`. A mano, invocando al subagente (sin el sellado que hace el comando):
 
 ```
 Use the arqueologo-codigo subagent to produce docs/requirements.md
@@ -157,7 +157,7 @@ Al validar el sustrato no solo revises lo encontrado: `REGLAS_DE_NEGOCIO.md` tra
 
 #### Preparar el feature
 
-Define un slug (kebab-case: `exportar-reportes-pdf`, `auth-mfa`). Si se lo diste a `/stark:init`, ya creó `docs/features/<slug>/intent.md` desde la plantilla del plugin: rellénalo. Secciones del template: **Qué queremos**, **Por qué**, **Quién pidió**, **En qué área del sistema vive** (intuición inicial), **Out of scope explícito**, **Pistas técnicas conocidas** (opcional), **Stakeholder técnico**, **Fecha de pedido / urgencia** y **Notas adicionales**. Escríbelo en prosa libre — es un input para el agente, no un documento formal; él lo refina y formaliza después. Para un cambio chico puedes saltarte la plantilla: `/stark:requirements <slug> <descripción>` crea el `intent.md` con tus palabras textuales, y el analista pregunta lo que falte. Invocación:
+Define un slug (kebab-case: `exportar-reportes-pdf`, `auth-mfa`). Si se lo diste a `/stark:init`, ya creó `docs/features/<slug>/intent.md` desde la plantilla del plugin: rellénalo. Secciones del template: **Qué queremos**, **Por qué**, **Quién pidió**, **En qué área del sistema vive** (intuición inicial), **Out of scope explícito**, **Pistas técnicas conocidas** (opcional), **Stakeholder técnico**, **Fecha de pedido / urgencia** y **Notas adicionales**. Escríbelo en prosa libre — es un input para el agente, no un documento formal; él lo refina y formaliza después. Para un cambio chico puedes saltarte la plantilla: `/stark:requirements <slug> <descripción>` crea el `intent.md` con tus palabras textuales, y el analista pregunta lo que falte. Corre `/stark:requirements <slug>`. A mano, invocando al subagente (sin el sellado que hace el comando):
 
 ```
 Use the analista-feature-mantenimiento subagent to produce
@@ -244,7 +244,7 @@ El agente `prototipador-visual` detecta automáticamente cuál usar leyendo qué
 
 ### Preparar el material (opcional pero recomendado)
 
-Crea `docs/prototype/context/` y mete lo que tengas: `branding.md` (colores, tipografía, tono), `logos/` (PNG, SVG), `referencias/` (screenshots de competidores, inspiración). Si no tienes nada, el agente genera con placeholders genéricos en la primera iteración (colores neutros, logo `[LOGO]` en cuadro gris, tipografía del sistema). El branding se incorpora en iteraciones posteriores. Invocación:
+Crea `docs/prototype/context/` y mete lo que tengas: `branding.md` (colores, tipografía, tono), `logos/` (PNG, SVG), `referencias/` (screenshots de competidores, inspiración). Si no tienes nada, el agente genera con placeholders genéricos en la primera iteración (colores neutros, logo `[LOGO]` en cuadro gris, tipografía del sistema). El branding se incorpora en iteraciones posteriores. Corre `/stark:prototype`. A mano, invocando al subagente (sin el sellado que hace el comando):
 
 ```
 Use the prototipador-visual subagent to produce docs/prototype/
@@ -345,6 +345,8 @@ Antes de invocar al diseñador, si tienes decisiones técnicas estándar del pro
 
 ### Invocación
 
+Corre `/stark:design` (en mantenimiento, `/stark:design <slug>`): el comando comprueba que el requirements esté aprobado, invoca al agente y, cuando apruebas, sella el documento. A mano, invocando al subagente (sin el sellado que hace el comando):
+
 **Nuevo / reingeniería:**
 
 ```
@@ -421,6 +423,7 @@ El agente `disenador-delta-mantenimiento` ejecuta 7 fases internas (similares pe
 - [ ] Cada ADR tiene consecuencias positivas **Y NEGATIVAS** (si no, la decisión no se pensó).
 - [ ] Los errores están tipados como enum ("USER_NOT_FOUND"), no descritos en prosa.
 - [ ] La tabla de Traceability está completa: cada criterio EARS aparece con su componente y su test.
+- [ ] Las reglas de «siempre» o «nunca» (quién puede ver o cambiar qué, estados, dinero) traen su propiedad escrita en la Testing Strategy. Si hay recursos con dueño o con rol, revisa la **lista de rutas públicas**: todo lo que no esté ahí exigirá sesión.
 - [ ] Seguridad: si el design marca datos sensibles, trae la tabla de Criptografía. Si se aparta de la línea base del Principio 2, hay un ADR que lo dice — y su consecuencia negativa es el riesgo que aceptas al aprobar. Es lo único de seguridad que te toca revisar: lo demás se aplica solo.
 
 **Mantenimiento (adicional a lo anterior):**
@@ -454,6 +457,8 @@ Distinto agente según caso.
 - **Mantenimiento:** `docs/features/<slug>/design.md` aprobado por ti. Si el feature va en **ruta corta**, esta fase no aplica: las tasks por riesgo ya viven en el requirements (ver §2C).
 
 ### Invocación
+
+Corre `/stark:tasks` (en mantenimiento, `/stark:tasks <slug>`): el comando comprueba que el design esté aprobado, invoca al agente y, cuando apruebas, sella el plan. A mano, invocando al subagente (sin el sellado que hace el comando):
 
 **Nuevo / reingeniería:**
 
@@ -537,143 +542,69 @@ Dale una hora a podar `tasks.md` tú misma antes de empezar a ejecutar. Esa hora
 
 ## 6. Fase 6: Build / Ejecución del código
 
-Aquí ya no usas los subagentes del framework. Usas Claude Code directamente con sus capacidades estándar, por lotes de tareas (por default cada lote es una rebanada vertical / Slice; en modo `layered`, una capa), con tu revisión al cerrar cada lote.
-
-> El comando `/stark:build` encapsula este patrón de ejecución por lotes. Lo de abajo es el detalle de qué hace y por qué — léelo una vez.
-
-### Principio rector: la corrección manda sobre el ahorro
-
-Antes de cualquier técnica de ahorro, fija esto:
-
-**El código se genera desde la especificación leída, nunca desde lo que el agente "recuerde" o infiera.** Si el agente no tiene un criterio EARS o una sección del design frente a él, NO debe implementarlo de memoria — debe leerlo o preguntar. Un token ahorrado a costa de una inferencia incorrecta cuesta una sesión completa de re-trabajo.
-
-Por lo tanto, **el ahorro de tokens nunca viene de leer menos especificación.** Viene de leer la especificación completa **UNA sola vez** y reutilizar ese contexto en varias tareas. Esa es la única forma de ahorro compatible con SDD.
-
-### El patrón recomendado: trabajar por lotes
-
-La unidad de trabajo es el **lote:** un grupo de tareas contiguas — en modo vertical (el default) una **rebanada vertical** (un Slice end-to-end); en modo `layered`, una capa — ejecutadas en una sola conversación, con el contexto completo cargado al inicio.
-
-**¿Por qué es a la vez lo más correcto y lo más barato?**
-
-- **Correcto:** el agente tiene `requirements.md` y `design.md` **ÍNTEGROS** en contexto durante todo el lote. Cada decisión se toma con la spec completa a la vista — sin fragmentos, sin inferencias.
-- **Barato:** esos documentos se pagan una vez por lote, no una vez por tarea. Abrir una conversación nueva por cada tarea obliga al agente a releer todo desde cero (la spec completa, multiplicada por decenas de tareas).
-
-### El procedimiento
-
-1. Abre una conversación nueva en Claude Code.
-
-2. Dale este prompt (cambia los números por los de tu lote):
+Aquí ya no trabajan los subagentes: construye tu sesión de Claude Code, con `/stark:build`, **un lote a la vez** y con tu revisión al cerrar cada lote.
 
 ```
-Lee COMPLETOS docs/tasks.md, docs/requirements.md y docs/design.md, una sola vez.
-
-Después ejecuta las tareas 3, 4 y 5 (capa Data Model) en orden, una por una.
-Reglas:
-- Implementa cada tarea ÚNICAMENTE desde lo que dicen los documentos leídos.
-  Si algo no está especificado o es ambiguo, DETENTE y pregúntame; no lo infieras.
-- No releas los documentos entre tareas: ya los tienes en contexto.
-
-Al terminar cada tarea, repórtame: qué archivos creó, si cumple su
-"Criterio de hecho", y el resultado de sus tests. NO marques [x]: eso lo hago yo.
+/stark:build Slice 1        ← un Slice del plan
+/stark:build 4-7            ← o un rango de tareas
+/stark:build                ← sin argumento: propone el siguiente lote sin completar y te lo confirma
 ```
 
-3. Tres líneas de ese prompt garantizan la corrección — **no las quites por acortar:**
+En mantenimiento lleva el nombre corto del feature: `/stark:build <slug>`.
 
-| Línea | Qué previene |
-|--|--|
-| "Lee COMPLETOS … una sola vez" | Que trabaje con fragmentos o de memoria. |
-| "Si algo no está especificado… DETENTE y pregúntame; no lo infieras" | Que rellene huecos con suposiciones plausibles pero incorrectas. |
-| "NO marques [x]: eso lo hago yo" | Que se auto-apruebe código sin tu revisión. |
+### Qué es un lote
 
-4. Tú revisas el resultado de cada tarea del lote: corres los tests, lees el código, verificas el criterio de hecho.
+Un grupo de tareas contiguas que se construyen en una sola conversación: en modo vertical (el default), una **rebanada vertical** — un Slice completo, demostrable de punta a punta —; en modo `layered` o en mantenimiento, las tareas contiguas de una misma capa o sección. Si un Slice es enorme, pártelo por tamaño; no mezcles features ni capas distintas en un lote.
 
-5. Marcas `[x]` solo las que pasen (marcarlas NO invalida el sello del `tasks.md`: el estado de los checkboxes no es contenido aprobado), y el gate sella el commit validado: `sello.py sellar-lote <id> --tests "<comando de la suite>"` (lo corre `/stark:build` desde el plugin, a nombre de tu identidad de git, y Claude Code te pide confirmarlo: ese clic es tu firma; con `--tests` sello ejecuta la suite sobre ese commit y solo sella en verde) — `<n>` en construcción, `<feature>-<n>` en mantenimiento, con `--invariantes` si esa validación pasó (es declarativo: el tag dice `Invariantes: PASS (declarado por quien aprueba; sello no las verificó)`). Es un **annotated tag** `stark-lote-<id>` sobre el commit exacto, con working tree limpio como requisito. El hook pre-push (lo instala `/stark:init` o el primer `/stark:build`) revisa **cada commit que llega a una rama protegida** (main, master y la principal del remoto) y bloquea código sin sellar — en una rama de trabajo el lote en curso se empuja sin sello —; el tag debe viajar en el mismo push o ya existir en el remoto: `instalar-hook` activa `push.followTags`, así que basta `git push`. Si algo cambió tras la validación: se revalida, no se entrega. Cierras la conversación. Abres otra para el siguiente lote.
+**Van solas, nunca en lote:**
 
-### Encadenar el siguiente lote en la MISMA conversación (aún más barato)
+- Las tareas de validación (`Validar integración…`, `Verificar regresión`): son puntos de control donde **tú** decides si lo anterior quedó bien.
+- Las tareas con una decisión humana pendiente (un ADR que aún no apruebas).
+- **(Mantenimiento)** El Regression Shield y la No-Regression Validation final.
 
-Si tras revisar un lote la conversación sigue sana (el agente responde coherente, no se ha hecho eterna), no hace falta abrir una nueva: puedes encargarle el siguiente lote ahí mismo. El contexto ya está cargado — no se relee nada, no se repaga nada.
+### Qué hace `/stark:build` en cada lote
 
-```
-Revisé el lote anterior: aprobado. Contexto ya cargado, no releas los
-documentos ni reinspecciones la estructura del proyecto.
+1. **Comprueba que el plan esté aprobado.** Si nunca se selló, invocar el build es tu aprobación: lo sella y Claude Code te pide confirmarlo. Si el plan cambió después de aprobarse, se detiene: avanzar no re-aprueba.
+2. **Lee la especificación completa del lote, una sola vez** — requirements y design íntegros — y construye solo lo que dicen. Si algo no está especificado o es ambiguo, se detiene y te pregunta: no infiere.
+3. **Construye las tareas en orden**, con sus pruebas. Cada prueba lleva en su nombre el criterio que demuestra (`[1.2]`).
+4. **Se revisa antes de entregarte el lote**: pasa su propio cambio por los criterios de seguridad de `/stark:review` y comprueba que cada criterio del lote tenga su prueba. Lo que encuentra lo corrige él; a ti te llega el lote ya revisado.
+5. **Te entrega el lote** con cómo verificarlo. No marca `[x]`: eso lo haces tú.
 
-Ejecuta las tareas 21 a 25 (Business Logic: servicios y validadores)
-de corrido, en orden. Mismas reglas: solo lo especificado en los
-documentos, si algo es ambiguo DETENTE y pregúntame, y NO marques [x].
+### Lo que haces tú
 
-Al terminar cada tarea repórtame archivos, criterio de hecho y tests.
-```
+1. Revisas el lote **funcionando**: corres las pruebas, pruebas el sistema, relees el criterio de hecho de cada tarea. El gate valida software que corre y se puede demostrar de punta a punta, no código que compila.
+2. Marcas `[x]` las tareas que pasen. Marcarlas no invalida el sello del plan: el estado de los checkboxes no es contenido aprobado.
+3. Apruebas el lote — diciéndolo, o invocando el lote siguiente: avanzar es aprobar. stark sella el commit validado (`sello.py sellar-lote <id> --tests "<suite>" --tareas <tareas>`) y Claude Code te pide confirmarlo: **ese clic es tu firma**. Con la suite del proyecto, el sello la ejecuta sobre ese commit y solo sella en verde.
+4. `git push` cuando quieras: el tag del lote viaja con el código.
 
-### Cuándo encadenar y cuándo cerrar
+### El siguiente lote: ¿misma conversación o una nueva?
 
 | Señal | Qué hacer |
 |--|--|
-| El lote anterior pasó tu revisión y el agente sigue coherente | Encadena en la misma conversación. |
-| La conversación ya está muy larga (muchas idas y vueltas, el agente repite o confunde cosas) | Cierra y abre conversación nueva para el siguiente lote. |
-| El siguiente lote es de otra capa con tareas de validación de por medio (ej. "Validar integración") | Cierra: la tarea de validación va sola, y el lote nuevo arranca limpio después. |
+| El lote anterior pasó tu revisión y el agente sigue coherente | Invoca el siguiente `/stark:build` ahí mismo: el contexto ya está cargado y no se repaga. |
+| La conversación ya está muy larga, o el agente repite o confunde cosas | Cierra y abre una conversación nueva para el siguiente lote. |
+| Sigue una tarea de validación | Va sola, en su propio `/stark:build`. |
 
-**La regla "Cierras la conversación, abres otra" del paso 4 es el camino seguro por defecto;** el encadenamiento es la optimización cuando todo va bien. Ante la duda, cierra — una recarga de contexto es barata comparada con un lote ejecutado por un agente confundido.
+Ante la duda, cierra: recargar el contexto es barato comparado con un lote construido por un agente confundido.
 
-### Por qué el lote no gasta más por leer completo
+### Por qué el lote lee todo completo
 
-"Leer los documentos completos gasta mucho" es cierto solo si lo haces en cada tarea. En un lote, el costo de lectura se paga una vez y se divide entre las tareas: la spec completa repartida entre todas las tareas del lote, contra pagarla entera en cada tarea suelta. Además el prompt caching mantiene el contexto barato — Claude cachea lo ya leído y reutilizarlo cuesta ~10% del precio normal; el temporizador de la caché (~5 min) se reinicia con cada interacción, así que trabajando de corrido se mantiene activa horas. Si expira por inactividad, el costo es una recarga puntual, sin perder contexto ni calidad.
+**El código se genera desde la especificación leída, nunca desde lo que el agente recuerde o infiera.** Un token ahorrado a costa de una inferencia incorrecta cuesta una sesión completa de re-trabajo. Por eso el ahorro nunca viene de leer menos especificación: viene de leerla completa **una sola vez por lote** y reutilizar ese contexto en todas sus tareas. Además, Claude cachea lo ya leído, así que mantenerlo a la vista durante el lote cuesta una fracción de leerlo de nuevo.
 
-**En una frase:** contexto completo, pagado una vez por lote. Nunca "contexto recortado para ahorrar" — eso es lo que genera código inferido e incorrecto.
-
-### Qué tareas juntar en un lote
-
-En modo vertical (el default), tu `tasks.md` viene en **rebanadas verticales**: cada Slice es un lote natural — cargas el contexto una vez y ejecutas las tareas de ese Slice. En modo `layered`, cada capa es el lote natural:
-
-| Lote | Capa | Por qué agrupa bien |
-|--|--|--|
-| Setup | Andamiaje (monorepo, tsconfig, lint, test runners) | Cero lógica de negocio, cero riesgo |
-| Data Model | Tipos / esquemas / constantes | Se construyen unos sobre otros, sin efectos externos |
-| Data Access Layer | Repositorios / capa de sesión + sus tests | Tests se auto-validan dentro del lote |
-| Business Logic | Servicios, clientes, validadores | El más grande — pártelo por tamaño (clientes / validadores / servicios), no por riesgo |
-| API / Routes | Endpoints + tests de integración | Comparten el mismo contrato de §4 |
-| UI | Componentes / vistas | Comparten el shell y la capa de transporte |
-| E2E | Specs de Playwright | Comparten el harness |
-
-**Regla simple:** un lote = un Slice (modo vertical, el default) o una capa (modo `layered`). No mezcles features ni capas distintas en un mismo lote. Si un Slice o una capa es enorme (como Business Logic), pártela en pedazos por tamaño (clientes / validadores / servicios), no la hagas toda de un jalón.
-
-(La tabla de arriba describe el caso `layered`. En modo vertical el lote es el Slice: agrupas sus tareas —que ya cruzan varias capas— en la misma conversación.)
-
-### Qué tareas NUNCA van en lote (van solas)
-
-- Tareas de validación de integración (las que dicen "Validar integración tareas X–Y", "Verificar regresión"). Son puntos de control donde **TÚ** decides si el bloque anterior quedó bien antes de seguir.
-- Tareas con decisión humana pendiente (un ADR que aún no apruebas, un campo cuya forma se fijó "por decisión humana").
-- **(Mantenimiento)** Las tareas de Regression Shield (blindaje) y la No-Regression Validation final. El blindaje va antes del código nuevo por diseño; la validación final es el gate más importante del feature. Ninguna se lotea con tareas de modificación.
+**En una frase:** contexto completo, pagado una vez por lote. Nunca "contexto recortado para ahorrar".
 
 ### Si solo necesitas UNA tarea suelta
 
-A veces solo quieres una tarea (retomar algo, un arreglo puntual). Ahí sí abres una conversación para esa sola tarea. Puedes acotar la lectura a lo que la tarea cita, pero con la salvaguarda de corrección incluida — la lectura acotada jamás autoriza a inferir:
+Para retomar algo o hacer un arreglo puntual: `/stark:build <número de la tarea>`. Es razonable para una tarea; si vas a hacer varias, el lote siempre gana en costo y en corrección.
 
-```
-Ejecuta la tarea 3 de docs/tasks.md.
+### Cómo está construida una tarea
 
-Lectura acotada (no leas los tres documentos completos):
-- Lee la tarea 3 completa en docs/tasks.md.
-- De docs/requirements.md: lee los Requirements COMPLETOS a los que pertenecen
-  los criterios del footer "_Requirements:_" (el requirement entero con su
-  User Story, no solo la línea del criterio).
-- De docs/design.md: lee completas las secciones que la tarea cite con §.
-
-Regla de corrección: si con eso algo queda ambiguo o sin especificar,
-NO lo infieras — amplía la lectura al documento completo o pregúntame.
-
-Ejecuta solo la tarea 3 y dime si cumple su criterio de hecho. NO marques [x].
-```
-
-Es razonable para **UNA tarea.** Pero si vas a hacer varias, **el lote siempre gana** en costo y en corrección.
-
-### Cómo está construida una tarea (referencia, NO lo escribes en el prompt)
-
-Esta tabla es solo para que entiendas qué significan los símbolos que verás dentro de una tarea. No tienes que escribir nada de esto en tu prompt — el agente lo interpreta solo. Léela una vez y olvídala.
+Esta tabla es solo para que entiendas qué significan los símbolos que verás dentro de una tarea al revisar el plan. No tienes que escribir nada de esto: el agente lo interpreta solo.
 
 Cada tarea del `tasks.md` está construida siempre con las mismas piezas. Ejemplo anotado pieza por pieza:
 
 ```
-- [ ] 3. Definir tipos de dominio y enums en backend/src/types        ← el NÚMERO va en tu prompt
+- [ ] 3. Definir tipos de dominio y enums en backend/src/types        ← el NÚMERO es lo que le das a /stark:build
   - Crear los tipos de entrada según §3 del design.                   ← § = sección del design a leer
   - ...consumidos por los contratos internos de §4...                 ← otra sección del design
   - Crear los tipos auxiliares... (tareas 1, 2)                       ← depende de esas tareas (ya hechas)
@@ -685,7 +616,7 @@ Las 5 piezas y qué hace cada una:
 
 | Pieza | Aspecto | Para qué sirve |
 |--|--|--|
-| Número (3) | `- [ ] 3.` | Lo **ÚNICO** que tú escribes en el prompt. |
+| Número (3) | `- [ ] 3.` | Lo único que tú escribes: el número o el rango en `/stark:build`. |
 | Sub-pasos | viñetas con archivos a crear | Lo que el agente ejecuta. Tú no haces nada. |
 | §N | "según §3", "§4", "§6.1" | Apunta a una sección del `design.md`. El agente lee solo esa. |
 | "(tareas X, Y)" | "(tareas 1, 2)" | Dependencias: esas tareas deben estar hechas antes. Por eso se ejecutan en orden. |
