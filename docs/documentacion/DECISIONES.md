@@ -326,12 +326,12 @@ Este caso de uso introduce **tres agentes nuevos + tres skills nuevos** que vive
 
 ## B2. Posición en el ecosistema de pipelines de stark
 
-stark tiene **tres pipelines paralelos**, todos viven en el mismo template y comparten skills agnósticas (formato EARS) pero tienen agentes y artefactos propios:
+stark tiene **tres pipelines paralelos**, todos viven en el mismo plugin y comparten skills agnósticas (formato EARS) pero tienen agentes y artefactos propios:
 
 ```
                               ┌─────────────────┐
                               │      stark      │
-                              │  (un solo repo) │
+                              │ (un solo plugin)│
                               └────────┬────────┘
                                        │
               ┌────────────────────────┼────────────────────────┐
@@ -558,7 +558,7 @@ El pipeline está construido sobre tres garantías que se refuerzan mutuamente:
 
 ### Garantía 1: Análisis y diseño (Fases 2 y 4) son read-only sobre el código de producción
 
-`analista-feature-mantenimiento` y `disenador-delta-mantenimiento` solo leen código. Sus outputs son `.md`. Es **matemáticamente imposible romper producción durante análisis y diseño**.
+`analista-feature-mantenimiento` y `disenador-delta-mantenimiento` solo leen código y su único output es un `.md`; no tienen herramienta para ejecutar comandos. **En análisis y diseño no se ejecuta ni se despliega nada.** Que no editen código lo impone su encargo, no un candado: si lo hicieran, lo verías en el diff antes de aprobar.
 
 ### Garantía 2: Tests de blindaje ANTES de modificar código
 

@@ -178,20 +178,23 @@ Hasta v1 la herramienta se clonaba o copiaba al disco del proyecto y se gitignor
 3. Corre `/stark:init` una vez: reinstala el hook — `instalar-hook` reconoce el hook v1 y lo actualiza a la versión con copia autónoma, sin pelear.
 4. Tus receipts, tags `stark-lote-*` y `docs/.stark/STARK.md` siguen válidos tal cual: el formato de los sellos no cambió.
 
-### "El agente marca una tarea como `[x]` pero el código no funciona"
+### "El agente dice que una tarea quedó hecha, pero el código no funciona"
 
-Esto es el modo de falla más común de SDD. Causas:
+Es el modo de falla más común de SDD: los agentes que implementan son optimistas sobre su propio trabajo.
 
-- La tarea no tenía "Criterio de hecho" suficientemente concreto.
-- El agente se auto-validó optimista (los agentes implementadores siempre son optimistas sobre su trabajo).
+**Lo que stark ya hace por ti:**
 
-**Mitigación:**
+- El agente no marca `[x]`: lo marcas tú.
+- Antes de entregarte el lote, pasa su cambio por los criterios de `/stark:review`.
+- Al sellar, la suite corre sobre ese commit y cada criterio del lote debe tener una prueba que lo nombre y pase. Con la suite en rojo, el lote no se sella.
 
-- Antes de marcar `[x]`, corre tú los tests específicos de la tarea.
-- Verifica manualmente que se cumple el criterio EARS referenciado en el footer.
-- Si vas a aceptar `[x]` solo por la declaración del agente, mínimo lee el diff completo del código que generó.
+**Lo que sigue siendo tuyo** — una prueba puede pasar sin verificar de verdad su criterio:
 
-**Solución estructural:** corre `/stark:review` sobre el diff de la tarea (revisa contra los Principios: sobre-ingeniería + seguridad) antes de marcar `[x]`. Para casos críticos, considera además un subagente verificador independiente que revise el output con goal opuesto: encontrar fallas, no completar.
+- Antes de marcar `[x]`, relee el "Criterio de hecho" de la tarea y compruébalo con el sistema corriendo.
+- Verifica que se cumple el criterio EARS referenciado en el footer.
+- Si el criterio de hecho era vago, el defecto está en el plan: corrígelo (se re-aprueba) en vez de aceptar la tarea.
+
+Para casos críticos, considera además un subagente verificador independiente que revise el resultado con el objetivo opuesto: encontrar fallas, no completar.
 
 ### "El agente entró en loop preguntándome cosas que ya respondí"
 
@@ -267,15 +270,14 @@ En mantenimiento, `/stark:tasks <slug>` usa `descompositor-riesgo-mantenimiento`
 2. Vuelve a correr `/stark:tasks <slug>`, con el slug del feature.
 3. Verifica que el plan arranca con el Regression Shield y cita las Invariantes del requirements.
 
-### "Tarea de modificación marca `[x]` pero el módulo modificado tiene tests rotos"
+### "El agente dice que una tarea de modificación quedó hecha, pero el módulo tiene tests rotos"
 
-Esto significa que el agente codificador rompió código existente sin que tú lo notaras. Es exactamente lo que mantenimiento debe prevenir.
+El agente rompió código existente. Es exactamente lo que mantenimiento debe prevenir, y el sello lo frena: con la suite del proyecto, el lote no se sella en rojo. Si llegó hasta ti es porque esos tests no están en la suite que corre el sello, o el lote aún no se sella.
 
-**Solución estructural:**
-
-- Antes de marcar `[x]` en cualquier tarea de Modificar, siempre ejecuta los tests del módulo modificado.
+- Antes de marcar `[x]` en cualquier tarea de Modificar, corre los tests del módulo modificado.
 - Si el agente declara "tests pasan" sin haberlos corrido, no le creas. Verifica tú.
-- Si descubres regresión tarde, revierte el commit de esa tarea y vuelve a hacerla con más cuidado (probablemente faltaba un test de blindaje que no se escribió).
+- Si descubres la regresión tarde, revierte el commit de esa tarea y vuelve a hacerla: probablemente faltaba un test de blindaje.
+- Asegúrate de que la suite que le das al sello (`--tests`) incluya los tests de ese módulo.
 
 ### "Corrí No-Regression Validation y descubrí que una invariante se rompió"
 

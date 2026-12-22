@@ -196,7 +196,7 @@ El `requirements.md` de mantenimiento es distinto del de nuevo. Verifica:
 - [ ] El requirements **NO** documenta el sistema completo — solo el delta.
 - [ ] El requirements **NO** propone reescribir arquitectura existente. Si lo hace, pausa: probablemente el caso correcto es reingeniería, no mantenimiento.
 
-Si todo está, aprueba explícitamente y sigue según la ruta: prototipo opcional si trae UI nueva, Fase 4 (design) en ruta completa, o directo a build en ruta corta.
+Si todo está, aprueba — invocando la fase que sigue, o diciéndolo — según la ruta: prototipo opcional si trae UI nueva, Fase 4 (design) en ruta completa, o directo a build en ruta corta.
 
 #### Ruta corta (cambios de bajo riesgo)
 
@@ -278,7 +278,7 @@ Se repite hasta que el cliente apruebe:
    - **Cambios estructurales** → cosas que implican requirements nuevos (rol nuevo, entidad nueva, flujo nuevo).
    - **Preguntas sin resolver** → dudas que quedaron abiertas.
 4. Decisión: marcas si está aprobado, si necesita otra iteración, o si hay que volver al analista.
-5. Invocas al agente de nuevo:
+5. Corres `/stark:prototype` de nuevo y le dices que itere con ese log (o, a mano, invocas al agente):
    ```
    Use the prototipador-visual subagent to iterate on docs/prototype/
    based on validation-log-v1.md
@@ -312,7 +312,7 @@ Antes de cada despliegue, verifica:
 - [ ] El HTML usa solo Tailwind CDN + JS vanilla o Alpine.js por CDN — no hay React, Vue ni nada con build.
 - [ ] `DEPLOY.md` tiene instrucciones claras y NO contiene credenciales reales.
 - [ ] Los clicks navegan entre pantallas pero no ejecutan lógica de negocio real.
-- [ ] Si hubo cambios estructurales, se canalizaron al analista-entrevistas antes de iterar.
+- [ ] Si hubo cambios estructurales, se canalizaron al analista del pipeline antes de iterar.
 
 ### Heurísticas importantes
 
@@ -327,7 +327,7 @@ Si el cliente aprobó el prototipo, pasa a la [Fase 4](#4-fase-4-design-diseño-
 
 ## 4. Fase 4: Design (diseño técnico)
 
-Distinto agente según caso. Asegúrate de invocar el correcto.
+Distinto agente según caso: `/stark:design` elige el correcto.
 
 | Caso de uso | Subagente | Output |
 |--|--|--|
@@ -444,7 +444,7 @@ Si todo está, aprueba: invoca `/stark:tasks` — avanzar es aprobar — o dilo,
 
 ## 5. Fase 5: Tasks (descomposición)
 
-Distinto agente según caso.
+Distinto agente según caso: `/stark:tasks` elige el correcto.
 
 | Caso de uso | Subagente | Output | Orden |
 |--|--|--|--|
@@ -528,15 +528,17 @@ El agente `descompositor-riesgo-mantenimiento`:
 - [ ] Cada invariante del requirements aparece referenciada en al menos una tarea.
 - [ ] Cada criterio EARS del delta aparece referenciado en al menos una tarea de implementación y en una de tests.
 
-### Recomendación importante
+### Antes de aprobar el plan
 
-Dale una hora a podar `tasks.md` tú misma antes de empezar a ejecutar. Esa hora te ahorra cinco horas de errores durante el desarrollo. Busca:
+Léelo buscando lo que el agente no ve. Lo que cuesta minutos aquí ahorra horas en la construcción:
 
-- Tareas demasiado grandes que el agente no partió → pártelas.
-- Tareas redundantes "por completitud" → quítalas.
-- Tests escondidos como sub-pasos → promuévelos a tarea.
-- **(Mantenimiento)** Tareas de integración agrupadas → sepáralas, una por punto de coexistencia.
-- **(Mantenimiento)** Tareas de modificación sin invariante a preservar → revisa si te falta el blindaje correspondiente en Regression Shield.
+- Tareas demasiado grandes que el agente no partió.
+- Tareas redundantes "por completitud".
+- Tests escondidos como sub-pasos.
+- **(Mantenimiento)** Tareas de integración agrupadas: va una por punto de coexistencia.
+- **(Mantenimiento)** Tareas de modificación sin invariante a preservar: revisa si falta su blindaje en el Regression Shield.
+
+Pídele los cambios al agente en vez de editar a mano: la cobertura de criterios se vuelve a comprobar al sellar.
 
 ---
 
@@ -699,6 +701,9 @@ Una regla que debe cumplirse siempre —quién puede ver o cambiar qué, qué tr
 - **Quality Gate:** punto de revisión humana obligatoria entre fases. No es opcional.
 - **RDD** (Receipt-Driven Development): ninguna validación sin evidencia verificable — el agente no dice "ya quedó", lo demuestra el repo. stark lo implementa con los sellos de aprobación y su autoridad ejecutable: `scripts/sello.py` dentro del plugin, más la copia autónoma `stark-sello.py` que `instalar-hook` deja en `.git/hooks/` de cada clon (la que ejecuta el hook pre-push).
 - **Sello de aprobación:** la evidencia que deja cada gate, con autoridad ejecutable (`sello.py`), no solo una línea de Markdown. De documento: `> Aprobado por [nombre] — fecha` en el header **+ receipt JSON con sha256 del contenido aprobado** (atado a la ruta canónica, en `docs/.stark/receipts/`) — la fase siguiente recalcula el hash (`verificar-doc`) y se bloquea si el documento cambió tras aprobarse; marcar checkboxes `[x]` no cuenta como cambio, el fin de línea tampoco, y los receipts van encadenados (design sobre requirements; tasks sobre ambos: re-aprobar un padre obliga a revisar a sus hijos). De lote: **annotated tag** `stark-lote-<id>` sobre el commit validado (exige working tree limpio; con `--tests` ejecuta la suite y solo sella en verde; inmutable vía push — la inmutabilidad total pide tags protegidos en el servidor). Quién aprueba sale de la identidad de git del clon (`--por` la reemplaza; una identidad de agente se rechaza), y el plugin trae un hook de Claude Code (`guardia.py`) que pide confirmación humana antes de sellar: el agente no se aprueba solo. El hook pre-push (`verificar-push`) revisa **cada commit que llega a una rama protegida** — main, master y la principal del remoto; `docs/.stark/config.json` las cambia — contra su remoto: bloquea código sin sellar (por otra rama, tras un revert o renombrado a docs/ también) y exige que el tag viaje en el mismo push o exista ya en el remoto; las demás ramas son de trabajo y aceptan el lote en curso; `instalar-ci` lleva la misma verificación a cada pull request (`verificar-rango`); los pushes de solo documentación pasan, y el candado se activa con el primer sello (un clon con receipts lo hereda al correr `instalar-hook`; el hook ejecuta su propia copia de `sello.py`, así que no depende de que el plugin siga instalado). El mismo hook monta el **candado de secretos**: escanea cada commit empujado (tokens con formato de proveedor, private keys, credenciales asignadas (también con nombre compuesto como `DB_PASSWORD` o dentro de un JSON), claves en `.env` y archivos de configuración, URLs con usuario:clave y JWT) — corre siempre, con o sin sellos y docs incluidos; el aviso nunca imprime el valor, y un falso positivo lo exime una persona con `stark:no-secreto` en la línea o su huella en `docs/.stark/no-secretos.txt`. El primer sello del repo deja además la **firma de origen** `docs/.stark/STARK.md` (una sola vez; si se elimina, no se regenera). Sin receipt/tag válido, no hay aprobación. RDD es **experimental**: candado contra el descuido y la deriva, no contra la mala fe (`--no-verify` lo salta; el hook es por clon) — límites completos en el README. Los escenarios completos son reproducibles: `python3 scripts/test_sello.py`.
+- **Cobertura del plan:** cada criterio del requirements tiene la tarea que lo cumple y una tarea de pruebas; `sello.py` lo comprueba al sellar el `tasks.md`.
+- **Evidencia por criterio:** al cerrar un lote, cada criterio que prueban sus tareas tiene una prueba que lleva su número (`[1.2]`) y pasa, o está declarado de aceptación manual en el plan.
+- **Prueba por propiedades:** prueba con casos generados en cantidad, en vez de un ejemplo. stark la pide para las reglas de «siempre» o «nunca»: permisos, estados, dinero.
 - **Trazabilidad:** capacidad de rastrear cada línea de código → tarea → componente del design → criterio EARS → historia de usuario.
 - **Subagente:** instancia de Claude con system prompt propio, herramientas propias, identidad propia. Cada uno hace un trabajo específico.
 - **Skill:** archivo `SKILL.md` con reglas y procedimientos que un subagente consulta. Es la "constitución" compartida.
