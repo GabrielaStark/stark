@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.8.0 — las reglas de «siempre» y «nunca» se prueban con cientos de casos · 2026-12-22
+
+Mismos comandos y mismos gates; ningún paso, documento ni agente nuevo.
+
+**Qué cambia.** Un caso de prueba no demuestra una regla que debe cumplirse siempre. Desde esta versión, las reglas de «siempre» o «nunca» —quién puede ver o cambiar qué, qué transiciones de estado son válidas, cálculos de dinero— se prueban **por propiedades**: casos generados en cantidad y repetibles.
+
+- **El design escribe cada propiedad en una línea** con su criterio (`1.2 — para cualquier usuario y expediente, solo el titular lo consulta`) y nombra la biblioteca si el stack tiene una.
+- **El plan la pide en su tarea de tests** (`Propiedad: …`) y el agente la construye con casos generados; un caso que falla queda escrito como prueba normal antes de corregir.
+- **Una prueba recorre todas las rutas.** Si hay recursos con dueño o con rol, una prueba toma las rutas del enrutador de la aplicación y comprueba que ninguna responde sin sesión ni entrega lo ajeno; las públicas se listan en el design. Una ruta nueva sin protección la hace fallar. En mantenimiento recorre las rutas que el cambio agrega o toca.
+- **Solo ahí.** El resto de los criterios lleva las pruebas normales de siempre.
+
+**Qué no cambia.** Los sellos, el candado de push y la evidencia por criterio: estas pruebas llevan el número de su criterio como cualquier otra.
+
+**Límite.** No es una demostración matemática: son muchos casos, no todos. Y es una regla para el agente, no un candado: nada bloquea el sello si el agente no la sigue; lo ves al revisar el lote.
+
 ## 2.7.0 — cada criterio del lote con su prueba · 2026-12-11
 
 Mismos comandos y mismos gates; ningún paso nuevo para ti.

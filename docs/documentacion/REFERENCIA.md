@@ -717,6 +717,10 @@ Rompe siempre, sin excepción:
 
 El agente nombra cada prueba con el criterio que demuestra (`test('[1.2] …')`) y, al sellar, `sellar-lote --tests "<suite>" --tareas <tareas del lote>` exige que cada criterio que prueban las tareas del lote tenga una prueba así que pase sobre ese commit, o que el plan lo declare `_Aceptación manual:_` (tu firma del lote lo acepta). Si falta alguno, lo nombra y no sella. Sin sellar: `sello.py evidencia <id> --tareas <lista>`. Aplica a planes aprobados desde la 2.6; los anteriores se sellan como siempre.
 
+### Reglas de «siempre» y «nunca»: pruebas por propiedades
+
+Una regla que debe cumplirse siempre —quién puede ver o cambiar qué, qué transiciones de estado son válidas, cálculos de dinero— no se demuestra con un caso. El design la escribe como propiedad en una línea, el plan la pide en su tarea de tests (`Propiedad: …`) y el agente la prueba con casos generados en cantidad y repetibles. Si hay recursos con dueño o con rol, una prueba recorre todas las rutas del enrutador y comprueba que ninguna responde sin sesión ni entrega lo ajeno; las rutas públicas se listan en el design. Solo esas reglas: el resto lleva pruebas normales. No es una demostración matemática y no es un candado: es una regla para el agente, que revisas con el lote.
+
 ### Cuándo terminaste el feature
 
 **Nuevo / reingeniería** — cuando se cumplen **LAS TRES condiciones:**

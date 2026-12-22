@@ -87,6 +87,7 @@ Cada tarea en `tasks.md` SIEMPRE tiene esta estructura:
 - Cada criterio del delta se cita en la tarea que lo cumple **y** en la tarea de tests que lo verifica (un no funcional numerado, como `NFR n`); cada invariante, en al menos una tarea. Lo comprueba `sello.py` al sellar.
 - Lo que la persona decidió dejar fuera de este plan se declara en una línea aparte: `_Sin cubrir: X.Y_ — motivo` (dentro, solo ids de criterios; el motivo, fuera). Nunca por iniciativa tuya: si falta, se agrega la tarea.
 - Un criterio que no se puede comprobar con una prueba automática (cómo se ve, un texto legal) se declara `_Aceptación manual: X.Y_ — motivo` y no pide tarea de tests: lo acepta quien aprueba el lote. Úsalo solo ahí; todo lo demás lleva prueba.
+- Las reglas de «siempre» o «nunca» del delta (quién puede ver o cambiar qué, transiciones de estado, cálculos de dinero) se piden **por propiedades** en su tarea de tests, con una línea `Propiedad: …` (la del design, si la trae). Si el delta agrega o toca endpoints con dueño o rol, una tarea de tests recorre esas rutas y comprueba que ninguna responde sin sesión ni entrega lo ajeno. Una ruta ajena al delta que aparezca sin protección se reporta al humano: no se arregla en este plan.
 - **Mínimo uno de los dos debe tener referencia** en tareas de implementación, modificación o blindaje. Excepción documentada: las tareas estructurales — el gate de suite del Regression Shield, los Spikes y las de Documentation — pueden llevar ambos `-`.
 
 ## 3. Las 5 reglas operacionales

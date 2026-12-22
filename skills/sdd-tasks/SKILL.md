@@ -142,12 +142,15 @@ Cada tarea en `tasks.md` SIEMPRE tiene esta estructura:
   - Caso error: campo faltante → 400 con error tipado
   - Caso error: sin sesión → 403
   - Caso error: recurso de otro usuario → 403/404
+  - Propiedad: para cualquier usuario y expediente, solo el titular lo consulta
   - _Requirements: 1.1, 1.2_
 ```
 
 Tests como sub-paso son lo primero que el agente recorta cuando va apurado. Como tarea independiente, son no negociables.
 
 Los casos negativos de seguridad salen del design: cada regla de acceso y cada límite de intentos declarados ahí llevan su caso de error en una tarea de tests (`intentos agotados → 429`).
+
+Las reglas de «siempre» o «nunca» —quién puede ver o cambiar qué, transiciones de estado válidas, cálculos de dinero— no se demuestran con un caso: su tarea de tests las pide **por propiedades**, con una línea `Propiedad: …` (la del design, si la trae). Y si hay recursos con dueño o con rol, una tarea de tests recorre **todas las rutas registradas** y comprueba que ninguna responde sin sesión ni entrega lo ajeno, salvo las públicas que el design lista. Solo ahí: el resto de los criterios lleva casos normales.
 
 ## 4. Estructura del archivo
 
@@ -368,6 +371,7 @@ Un lote = una revisión humana = los `[x]` que el humano marca. Sin atajos. La d
 
 - [ ] Hay tareas de tests INDEPENDIENTES, no como sub-pasos.
 - [ ] Cada regla de acceso y cada límite de intentos del design tiene su caso negativo en una tarea de tests.
+- [ ] Cada propiedad del design está en una tarea de tests como `Propiedad: …`; si hay recursos con dueño o rol, una tarea recorre todas las rutas.
 - [ ] Hay al menos una tarea de tests E2E al final que cubre el flujo integrador.
 
 ### Disciplina

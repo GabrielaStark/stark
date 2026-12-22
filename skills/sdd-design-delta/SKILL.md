@@ -183,7 +183,7 @@ el manejo de errores existente.]
 
 ### Tests del delta
 
-[Mapeo criterio EARS del delta → tipo de test (unit / integration / E2E).]
+[Mapeo criterio EARS del delta → tipo de test (unit / integration / E2E / por propiedades).]
 
 ### Tests de regresión sobre invariantes
 
@@ -283,6 +283,7 @@ Un humano debe poder leer, entender y aprobar el design completo en 20-30 minuto
 - Tabla obligatoria de invariantes → tests de regresión.
 - Si una invariante NO tiene test existente, declarar el test nuevo de blindaje (que va al tasks.md como tarea de Regression Shield).
 - Cada criterio EARS del delta debe tener al menos un test.
+- Las reglas de «siempre» o «nunca» del delta (quién puede ver o cambiar qué, transiciones de estado, cálculos de dinero) se prueban **por propiedades**, como en el design completo: una línea por propiedad con su criterio, con la biblioteca que el sistema ya use. Los endpoints nuevos o tocados que tengan dueño o rol entran en la prueba que recorre rutas.
 
 ### Traceability
 - TABLA DOBLE OBLIGATORIA: criterios del delta + invariantes preservadas.
@@ -401,6 +402,7 @@ graph TB
 - [ ] Tabla de Traceability tiene DOS secciones: criterios del delta + invariantes preservadas.
 - [ ] Cada criterio EARS del requirements del delta aparece en Traceability con componente y test.
 - [ ] Cada endpoint nuevo declara su regla de acceso y tiene al menos un test negativo (sin sesión, rol equivocado, recurso ajeno).
+- [ ] Cada regla de «siempre/nunca» del delta (acceso, estados, dinero) tiene su propiedad escrita; los endpoints nuevos o tocados entran en la prueba que recorre rutas.
 - [ ] Cada invariante del requirements aparece en Traceability con componente existente y test de regresión.
 
 ### Reglas absolutas

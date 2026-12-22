@@ -194,7 +194,8 @@ Un humano (cliente técnico, revisor, tú misma) debe poder leer, entender y apr
 ### Testing Strategy
 - Cada criterio EARS del requirements.md debe poder mapearse a al menos un test.
 - Niveles claros: qué se cubre con unit, qué con integration, qué con E2E. No mezclar.
-- Si se usa property-based testing, especificar las propiedades que se verifican.
+- Las reglas de «siempre» o «nunca» —quién puede ver o cambiar qué, qué transiciones de estado son válidas, cálculos de dinero— se prueban **por propiedades**: casos generados en cantidad, no un ejemplo. Escribe cada propiedad en una línea con su criterio (`1.2 — para cualquier usuario y expediente, solo el titular lo consulta`) y nombra la biblioteca si el stack tiene una. Solo esas reglas: el resto lleva pruebas normales.
+- Si hay recursos con dueño o con rol, una prueba recorre **todas las rutas registradas** y comprueba que ninguna responde sin sesión ni entrega lo ajeno. Las rutas públicas se listan aquí, una por una: lo que no esté en esa lista debe exigir sesión.
 
 ### Traceability
 - TABLA OBLIGATORIA. No es opcional.
@@ -302,6 +303,7 @@ Antes de declarar `design.md` terminado, ejecutar mentalmente cada chequeo. Si C
 - [ ] Cada criterio EARS del requirements.md es testeable.
 - [ ] Niveles de testing claros (unit/integration/E2E).
 - [ ] Cada regla de acceso tiene al menos un test negativo (sin sesión, rol equivocado, recurso ajeno); cada límite de intentos, uno que lo agota.
+- [ ] Cada regla de «siempre/nunca» (acceso, estados, dinero) tiene su propiedad escrita; si hay recursos con dueño o rol, están la prueba que recorre las rutas y la lista de rutas públicas.
 
 ### Traceability
 - [ ] Existe la tabla de trazabilidad.
